@@ -552,26 +552,16 @@
                 el('span', null, 'Filtre active: 10 categorii · 4 stări · Căutare instant')
               )
             )
-          : el('div', { className: 'wrap shop maxmobila-catalog-root' },
-              el('aside', { className: 'filters' },
-                el('h4', null, 'Categorie'),
-                el('button', { className: 'opt on', type: 'button' }, 'Toate (' + totalCount + ')'),
-                cats.slice(0, 5).map(c => el('button', { className: 'opt', key: c.id, type: 'button' }, c.name)),
-                el('h4', null, 'Stare'),
-                el('button', { className: 'opt on', type: 'button' }, 'Oricare'),
-                states.map(s => el('button', { className: 'opt', key: s.id, type: 'button' }, s.name)),
-                el('h4', null, 'Buget'),
-                el('button', { className: 'opt on', type: 'button' }, 'Oricât'),
-                el('button', { className: 'opt', type: 'button' }, 'până la 1.500 lei')
-              ),
-              el('div', null,
-                el('div', { className: 'toolbar' },
-                  el('b', null, totalCount + ' produse în stoc'),
-                  el('span', { style: { color: 'var(--mut)', fontSize: '13px' } }, 'Sortare: Recomandate')
+          : el('div', { className: 'wrap shop-full maxmobila-catalog-root' },
+              el('div', { className: 'fbar' },
+                el('div', { className: 'fbar-btns' },
+                  el('button', { className: 'fbar-btn', type: 'button' }, 'Toate Filtrele 🎛'),
+                  el('button', { className: 'fbar-btn', type: 'button' }, 'Ordonare ⇅')
                 ),
-                el('div', { className: 'grid', style: { gridTemplateColumns: 'repeat(auto-fill,minmax(210px,1fr))' } },
-                  prods.map(p => renderCard(p))
-                )
+                el('div', { className: 'fbar-cnt' }, totalCount + ' art.')
+              ),
+              el('div', { className: 'grid' },
+                prods.map(p => renderCard(p))
               )
             )
       );

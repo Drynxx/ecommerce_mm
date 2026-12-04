@@ -860,9 +860,16 @@
   ]
 };
 
+  const decEnt = s => s == null ? s : String(s).replace(/&amp;|&#0?38;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
   const DATA = (window.MAXMOBILA_DATA && typeof window.MAXMOBILA_DATA === 'object')
     ? Object.assign({}, DEFAULT_DATA, window.MAXMOBILA_DATA)
     : DEFAULT_DATA;
+  if (Array.isArray(DATA.categories)) {
+    DATA.categories = DATA.categories.map(c => ({ ...c, name: decEnt(c.name) }));
+  }
+  if (Array.isArray(DATA.products)) {
+    DATA.products = DATA.products.map(p => ({ ...p, name: decEnt(p.name) }));
+  }
 
 const TODAY = new Date();
 const S = DATA.store, C = DATA.calc;
@@ -882,7 +889,11 @@ const I = {
   arrow:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 5l7 7-7 7"/></svg>',
   whatsapp:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.2-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6.1-.1.3-.4.4-.5.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5s-.7-1.7-.9-2.3c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.8 5.1.8.3 1.4.6 1.9.7.8.3 1.5.2 2.1.1.7-.1 1.7-.7 1.9-1.4.3-.7.3-1.3.2-1.4-.1-.2-.3-.3-.6-.4zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>',
   share:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>',
-  calendar:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'
+  calendar:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+  sliders:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2" fill="#fff"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2" fill="#fff"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2.2" fill="#fff"/></svg>',
+  sort:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg>',
+  chev:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+  close:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>'
 };
 
 /* ---------- state derivat ---------- */
@@ -957,16 +968,19 @@ let tT; function toast(m, h, l){ const t = document.getElementById('toast'); t.i
 /* ---------- chrome ---------- */
 const logoUrl = (window.MAXMOBILA_ASSETS_URL || '/wp-content/plugins/plugin-maxmobila/assets/images/') + 'logo-maxmobila.png';
 const logoDarkUrl = (window.MAXMOBILA_ASSETS_URL || '/wp-content/plugins/plugin-maxmobila/assets/images/') + 'logo-maxmobila-white.png';
+const anpcSalUrl = (window.MAXMOBILA_ASSETS_URL || '/wp-content/plugins/plugin-maxmobila/assets/images/') + 'anpc-sal.png';
 const logoHTML = `<img src="${logoUrl}" alt="MaxMobila Outlet" class="logo-img" width="220" height="54" loading="eager">`;
 const logoFooterHTML = `<img src="${logoDarkUrl}" alt="MaxMobila Outlet" class="logo-img" width="220" height="54" loading="lazy">`;
+const anpcHTML = `<div class="anpc-wrap"><a href="https://reclamatiisal.anpc.ro/" target="_blank" rel="noopener noreferrer nofollow" class="anpc-sal-link" title="ANPC — Soluționarea Alternativă a Litigiilor"><img src="${anpcSalUrl}" alt="ANPC — Soluționarea Alternativă a Litigiilor (SAL)" width="250" height="50" loading="lazy"></a></div>`;
 
 function renderTop(){
-  const { page, q } = parse(); const cat = page === 'produse' ? q.get('cat') : page === 'produs' ? (byId(P, parse().id) || {}).cat : '';
+  const { page, q } = parse();
+  const activeCats = page === 'produse' ? splitParam(q, 'cat') : page === 'produs' ? [(byId(P, parse().id) || {}).cat].filter(Boolean) : [];
   document.getElementById('promo').innerHTML = `<span>OUTLET · până la −${maxDisc}% față de prețul nou din Germania</span><span class="sp"></span><span class="o">Showroom & depozit în ${S.city} · ${ONLINE_ORDER_ENABLED ? 'Livrare în toată țara' : 'Rezervă gratuit 48h în magazin'}</span>`;
   document.getElementById('hdr').innerHTML = `<a class="logo" href="#/acasa" aria-label="MaxMobila, acasă">${logoHTML}</a>
-    <form class="search" onsubmit="event.preventDefault();go('#/produse?s='+encodeURIComponent(this.s.value))"><input id="s" name="s" placeholder="Caută: canapea, pat 160, masă extensibilă…" value="${page === 'produse' ? esc(q.get('s') || '') : ''}"><button>Caută</button></form>
+    <form class="search" onsubmit="event.preventDefault();go('#/produse?s='+encodeURIComponent(this.s.value))"><input id="s" name="s" placeholder="Caută canapea, pat, dulap…" value="${page === 'produse' ? esc(q.get('s') || '') : ''}"><button>Caută</button></form>
     <div class="hlinks"><a class="hl" href="#/contact">${I.pin}<span class="t">Showroom</span></a>${ONLINE_ORDER_ENABLED ? `<a class="hl cartb" href="#/cos">${I.cart}<span class="t">Coș</span>${count() ? `<span class="n">${count()}</span>` : ''}</a>` : ''}</div>`;
-  document.getElementById('cats').innerHTML = DATA.categories.map(c => `<a href="#/produse?cat=${c.id}" class="${cat === c.id ? 'on' : ''}">${c.name}</a>`).join('') + `<a class="hot" href="#/produse?sort=disc">Reduceri −${maxDisc}%</a>`;
+  document.getElementById('cats').innerHTML = DATA.categories.map(c => `<a href="#/produse?cat=${c.id}" class="${activeCats.includes(c.id) ? 'on' : ''}">${esc(c.name)}</a>`).join('') + `<a class="hot" href="#/produse?sort=disc">Reduceri −${maxDisc}%</a>`;
 }
 function renderStatic(){
   document.getElementById('ftr').innerHTML = `<div class="wrap"><div class="cols">
@@ -974,7 +988,7 @@ function renderStatic(){
     <div><h5>Categorii</h5>${DATA.categories.slice(0, 6).map(c => `<a href="#/produse?cat=${c.id}">${c.name}</a>`).join('')}</div>
     <div><h5>Informații</h5><a href="#/despre">Cum funcționează outlet-ul</a><a href="#/acasa?f=1">Întrebări frecvente</a><a href="#/contact">Showroom & contact</a>${ONLINE_ORDER_ENABLED ? '<a href="#/cos">Coșul meu</a>' : ''}</div>
     <div><h5>Contact</h5><span style="display:block;font-size:14px;user-select:all">${S.phone}</span><span style="display:block;font-size:14px;user-select:all">${S.email}</span><span style="display:block;font-size:14px">${S.address}</span></div>
-  </div><div class="bot"><span>© ${TODAY.getFullYear()} ${esc(S.name)}</span></div></div>`;
+  </div><div class="bot"><span>© ${TODAY.getFullYear()} ${esc(S.name)}</span>${anpcHTML}</div></div>`;
 }
 
 /* ---------- componente ---------- */
@@ -1037,26 +1051,378 @@ V.acasa = () => {
 </div></section>`;
 };
 
+const SORT_OPTS = [
+  ['rec', 'Recomandate'],
+  ['stock', 'Disponibilitate'],
+  ['pa', 'Preț crescător'],
+  ['pd', 'Preț descrescător'],
+  ['disc', 'Cea mai mare reducere']
+];
+
+const COLOR_FAMILIES = [
+  { id: 'alb', label: 'Alb', hex: '#FFFFFF', border: true, test: c => (/\balb\b/.test(c) || c.includes('marmorat')) && !c.includes('albastru') },
+  { id: 'bej', label: 'Bej & Crem', hex: '#DFD3C3', test: c => /bej|crem|grej|cașmir|casmir|taupe|nisip|șampanie|sampanie/.test(c) },
+  { id: 'gri', label: 'Gri & Antracit', hex: '#6E737B', test: c => /\bgri\b|antracit|grafit|beton/.test(c) },
+  { id: 'negru', label: 'Negru', hex: '#222225', test: c => /negru|neagr/.test(c) },
+  { id: 'maro', label: 'Stejar, Nuc & Maro', hex: '#A47148', test: c => /stejar|nuc|maro|cognac|lemn|natur|wenge/.test(c) },
+  { id: 'verde', label: 'Verde', hex: '#556B2F', test: c => /verde/.test(c) },
+  { id: 'albastru', label: 'Albastru', hex: '#3B6998', test: c => /albastru|bleumarin|turcoaz/.test(c) },
+  { id: 'roz', label: 'Roz & Roșu', hex: '#E8B4B8', test: c => /roz|roșu|rosu|bordeaux|vișiniu/.test(c) }
+];
+
+const WIDTH_RANGES = [
+  { id: 's', label: 'Sub 100 cm', test: w => w > 0 && w < 100 },
+  { id: 'm', label: '100 – 160 cm', test: w => w >= 100 && w <= 160 },
+  { id: 'l', label: 'Peste 160 cm', test: w => w > 160 }
+];
+
+const PRICE_PRESETS = [
+  { id: 'all', label: 'Oricât', min: 0, max: 0 },
+  { id: 'u300', label: 'Sub 300 lei', min: 0, max: 300 },
+  { id: '300-800', label: '300 – 800 lei', min: 300, max: 800 },
+  { id: '800-1500', label: '800 – 1.500 lei', min: 800, max: 1500 },
+  { id: '1500-3000', label: '1.500 – 3.000 lei', min: 1500, max: 3000 },
+  { id: 'o3000', label: 'Peste 3.000 lei', min: 3000, max: 0 }
+];
+
+function parseWidthCm(dims) {
+  if (!dims) return 0;
+  const m = String(dims).match(/(\d+(?:[.,]\d+)?)/);
+  return m ? parseFloat(m[1].replace(',', '.')) : 0;
+}
+
+function getColorFamilies(prodColor) {
+  const c = String(prodColor || '').toLowerCase();
+  if (!c) return [];
+  return COLOR_FAMILIES.filter(f => f.test(c)).map(f => f.id);
+}
+
+function getMaterialTokens(prodMat) {
+  if (!prodMat) return [];
+  return String(prodMat).split(/[,\/]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+}
+
+function getAllMaterials() {
+  const counts = {};
+  for (const p of P) {
+    for (const tk of new Set(getMaterialTokens(p.material))) {
+      counts[tk] = (counts[tk] || 0) + 1;
+    }
+  }
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([id]) => ({ id, label: cap(id) }));
+}
+
+function splitParam(q, key) {
+  const raw = q.get(key) || '';
+  return raw ? raw.split(',').map(x => x.trim()).filter(Boolean) : [];
+}
+
+function readCatalogQuery(q) {
+  const cats = splitParam(q, 'cat');
+  const sts = splitParam(q, 'st');
+  const cols = splitParam(q, 'col');
+  const mats = splitParam(q, 'mat');
+  const lats = splitParam(q, 'lat');
+  const s = (q.get('s') || '').trim();
+  const min = Math.max(0, Number(q.get('min') || 0) || 0);
+  const max = Math.max(0, Number(q.get('max') || 0) || 0);
+  const sort = SORT_OPTS.some(([k]) => k === q.get('sort')) ? q.get('sort') : 'rec';
+  return { cats, sts, cols, mats, lats, s, min, max, sort };
+}
+
+function matchesFilters(p, f, omitKey) {
+  if (omitKey !== 's' && f.s) {
+    const q = f.s.toLowerCase();
+    const hay = ((p.name || '') + ' ' + (p.material || '') + ' ' + (p.color || '') + ' ' + (p.dims || '') + ' ' + catOf(p).name).toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  if (omitKey !== 'cat' && f.cats.length && !f.cats.includes(p.cat)) return false;
+  if (omitKey !== 'st' && f.sts.length && !f.sts.includes(p.state)) return false;
+  if (omitKey !== 'price') {
+    if (f.min && p.priceRON < f.min) return false;
+    if (f.max && p.priceRON > f.max) return false;
+  }
+  if (omitKey !== 'col' && f.cols.length) {
+    const pCols = getColorFamilies(p.color);
+    if (!f.cols.some(id => pCols.includes(id))) return false;
+  }
+  if (omitKey !== 'mat' && f.mats.length) {
+    const pMats = getMaterialTokens(p.material);
+    if (!f.mats.some(m => pMats.includes(m) || (p.material || '').toLowerCase().includes(m))) return false;
+  }
+  if (omitKey !== 'lat' && f.lats.length) {
+    const w = parseWidthCm(p.dims);
+    if (!w || !f.lats.some(id => { const r = byId(WIDTH_RANGES, id); return r && r.test(w); })) return false;
+  }
+  return true;
+}
+
+function runCatalogFilter(q) {
+  const f = readCatalogQuery(q);
+  const list = P.filter(p => matchesFilters(p, f, null));
+  const catOrd = id => { const i = DATA.categories.findIndex(c => c.id === id); return i === -1 ? 999 : i; };
+  const sorts = {
+    rec: (a, b) => (catOrd(a.cat) - catOrd(b.cat)) || b.disc - a.disc,
+    disc: (a, b) => b.disc - a.disc || a.priceRON - b.priceRON,
+    pa: (a, b) => a.priceRON - b.priceRON,
+    pd: (a, b) => b.priceRON - a.priceRON,
+    stock: (a, b) => (b.stock || 0) - (a.stock || 0) || b.disc - a.disc
+  };
+  list.sort(sorts[f.sort] || sorts.rec);
+  const activeCount = f.cats.length + f.sts.length + f.cols.length + f.mats.length + f.lats.length + (f.s ? 1 : 0) + (f.min || f.max ? 1 : 0);
+  return { f, list, activeCount };
+}
+
+let FILTER_UI = { open: false, sections: {} };
+
+function updateCatalogUrl(mutator) {
+  const cur = parse();
+  const q = new URLSearchParams(cur.q.toString());
+  mutator(q);
+  const str = q.toString();
+  go(`#/produse${str ? '?' + str : ''}`);
+}
+
+function toggleFilterVal(key, val) {
+  updateCatalogUrl(q => {
+    const arr = splitParam(q, key);
+    const idx = arr.indexOf(val);
+    if (idx >= 0) arr.splice(idx, 1);
+    else arr.push(val);
+    if (arr.length) q.set(key, arr.join(','));
+    else q.delete(key);
+  });
+}
+
+function setFilterSingleVal(key, val) {
+  updateCatalogUrl(q => {
+    if (!val) q.delete(key);
+    else q.set(key, val);
+  });
+}
+
+function setFilterPricePreset(min, max) {
+  updateCatalogUrl(q => {
+    if (min > 0) q.set('min', String(min)); else q.delete('min');
+    if (max > 0) q.set('max', String(max)); else q.delete('max');
+  });
+}
+
+function applyFilterCustomPrice() {
+  const minEl = document.getElementById('fdr-min');
+  const maxEl = document.getElementById('fdr-max');
+  const min = Math.max(0, Number(minEl ? minEl.value : 0) || 0);
+  const max = Math.max(0, Number(maxEl ? maxEl.value : 0) || 0);
+  setFilterPricePreset(min, max && min && max < min ? min : max);
+}
+
+function resetAllFilters() {
+  updateCatalogUrl(q => {
+    const sort = q.get('sort');
+    Array.from(q.keys()).forEach(k => q.delete(k));
+    if (sort && sort !== 'rec') q.set('sort', sort);
+  });
+}
+
+function toggleDrawerSection(secKey) {
+  FILTER_UI.sections[secKey] = !FILTER_UI.sections[secKey];
+  renderFilterDrawerContent();
+}
+
+function renderFilterDrawerContent() {
+  const panel = document.getElementById('mx-filter-panel');
+  if (!panel) return;
+  const bodyEl = panel.querySelector('.fdr-body');
+  const prevScroll = bodyEl ? bodyEl.scrollTop : 0;
+
+  const { page, q } = parse();
+  const activeQ = page === 'produse' ? q : new URLSearchParams();
+  const { f, list, activeCount } = runCatalogFilter(activeQ);
+  const sortLabel = (SORT_OPTS.find(([k]) => k === f.sort) || SORT_OPTS[0])[1];
+
+  const countFor = (secKey, predicate) => P.filter(p => matchesFilters(p, f, secKey) && predicate(p)).length;
+
+  const priceSub = (f.min || f.max)
+    ? (f.min && f.max ? `${lei(f.min)} – ${lei(f.max)}` : f.min ? `de la ${lei(f.min)}` : `sub ${lei(f.max)}`)
+    : '';
+
+  const secHtml = (key, title, subtitle, innerHtml) => {
+    const isOpen = !!FILTER_UI.sections[key];
+    return `<div class="fdr-sec ${isOpen ? 'open' : ''}">
+      <button type="button" class="fdr-trig" aria-expanded="${isOpen}" onclick="toggleDrawerSection('${key}')">
+        <span class="fdr-twrap"><b>${esc(title)}</b>${subtitle ? `<small>${esc(subtitle)}</small>` : ''}</span>
+        <span class="fdr-chv">${I.chev}</span>
+      </button>
+      ${isOpen ? `<div class="fdr-opts">${innerHtml}</div>` : ''}
+    </div>`;
+  };
+
+  const radioRow = (label, isOn, onclickJs, extraHtml, cnt) =>
+    `<button type="button" class="fdr-opt ${isOn ? 'on' : ''}" onclick="${onclickJs}">
+      <span class="fdr-rad"><i></i></span>
+      ${extraHtml || ''}
+      <span class="fdr-lbl">${esc(label)}</span>
+      ${cnt != null ? `<em>${cnt}</em>` : ''}
+    </button>`;
+
+  const checkRow = (label, isOn, onclickJs, extraHtml, cnt) =>
+    `<button type="button" class="fdr-opt ${isOn ? 'on' : ''}" onclick="${onclickJs}">
+      <span class="fdr-chk">${isOn ? I.check : ''}</span>
+      ${extraHtml || ''}
+      <span class="fdr-lbl">${esc(label)}</span>
+      ${cnt != null ? `<em>${cnt}</em>` : ''}
+    </button>`;
+
+  const sortInner = SORT_OPTS.map(([k, lbl]) =>
+    radioRow(lbl, f.sort === k, `setFilterSingleVal('sort','${k === 'rec' ? '' : k}')`)
+  ).join('');
+
+  const catSub = f.cats.map(id => catOf({ cat: id }).name).join(', ');
+  const catInner = DATA.categories.map(c => {
+    const cnt = countFor('cat', p => p.cat === c.id);
+    const on = f.cats.includes(c.id);
+    return (cnt > 0 || on) ? checkRow(c.name, on, `toggleFilterVal('cat','${esc(c.id)}')`, '', cnt) : '';
+  }).join('');
+
+  const stSub = f.sts.map(id => stOf({ state: id }).name).join(', ');
+  const stInner = DATA.states.map(x => {
+    const cnt = countFor('st', p => p.state === x.id);
+    const on = f.sts.includes(x.id);
+    return (cnt > 0 || on) ? checkRow(x.name, on, `toggleFilterVal('st','${esc(x.id)}')`, `<span class="fdr-st-dot st-${esc(x.id)}"></span>`, cnt) : '';
+  }).join('');
+
+  const priceInner = PRICE_PRESETS.map(pr => {
+    const isOn = f.min === pr.min && f.max === pr.max;
+    const cnt = pr.id === 'all' ? null : countFor('price', p => (!pr.min || p.priceRON >= pr.min) && (!pr.max || p.priceRON <= pr.max));
+    return radioRow(pr.label, isOn, `setFilterPricePreset(${pr.min},${pr.max})`, '', cnt);
+  }).join('') + `<div class="fdr-range">
+    <input type="number" id="fdr-min" min="0" step="50" placeholder="De la (lei)" value="${f.min || ''}" onkeydown="if(event.key==='Enter'){event.preventDefault();applyFilterCustomPrice()}">
+    <span>–</span>
+    <input type="number" id="fdr-max" min="0" step="50" placeholder="Până la" value="${f.max || ''}" onkeydown="if(event.key==='Enter'){event.preventDefault();applyFilterCustomPrice()}">
+    <button type="button" onclick="applyFilterCustomPrice()">OK</button>
+  </div>`;
+
+  const colSub = f.cols.map(id => (byId(COLOR_FAMILIES, id) || {}).label).filter(Boolean).join(', ');
+  const colInner = COLOR_FAMILIES.map(cf => {
+    const cnt = countFor('col', p => getColorFamilies(p.color).includes(cf.id));
+    const on = f.cols.includes(cf.id);
+    const dot = `<span class="fdr-cdot" style="background:${cf.hex}${cf.border ? ';border-color:#BDBDBD' : ''}"></span>`;
+    return (cnt > 0 || on) ? checkRow(cf.label, on, `toggleFilterVal('col','${cf.id}')`, dot, cnt) : '';
+  }).join('');
+
+  const matsList = getAllMaterials();
+  const matSub = f.mats.map(cap).join(', ');
+  const matInner = matsList.map(m => {
+    const cnt = countFor('mat', p => getMaterialTokens(p.material).includes(m.id));
+    const on = f.mats.includes(m.id);
+    return (cnt > 0 || on) ? checkRow(m.label, on, `toggleFilterVal('mat','${esc(m.id)}')`, '', cnt) : '';
+  }).join('');
+
+  const hasWidthData = P.some(p => parseWidthCm(p.dims) > 0);
+  const latSub = f.lats.map(id => (byId(WIDTH_RANGES, id) || {}).label).filter(Boolean).join(', ');
+  const latInner = WIDTH_RANGES.map(wr => {
+    const cnt = countFor('lat', p => { const w = parseWidthCm(p.dims); return w > 0 && wr.test(w); });
+    const on = f.lats.includes(wr.id);
+    return (cnt > 0 || on) ? checkRow(wr.label, on, `toggleFilterVal('lat','${wr.id}')`, '', cnt) : '';
+  }).join('');
+
+  panel.innerHTML = `
+    <div class="fdr-head">
+      <h3>Filtru pentru</h3>
+      <button type="button" class="fdr-x" onclick="closeFilterDrawer()" aria-label="Închide">${I.close}</button>
+    </div>
+    <div class="fdr-body">
+      ${secHtml('sort', 'Sortare', sortLabel, sortInner)}
+      ${catInner ? secHtml('cat', 'Tip produs', catSub, catInner) : ''}
+      ${stInner ? secHtml('st', 'Stare', stSub, stInner) : ''}
+      ${secHtml('price', 'Preț', priceSub, priceInner)}
+      ${colInner ? secHtml('col', 'Culoare', colSub, colInner) : ''}
+      ${hasWidthData && latInner ? secHtml('lat', 'Lățime', latSub, latInner) : ''}
+      ${matInner ? secHtml('mat', 'Material', matSub, matInner) : ''}
+    </div>
+    <div class="fdr-foot">
+      <div class="fdr-meta-row">
+        <span><b>${list.length}</b> ${list.length === 1 ? 'articol' : 'articole'}</span>
+        ${activeCount ? `<button type="button" class="fdr-reset" onclick="resetAllFilters()">Resetează filtrele (${activeCount})</button>` : ''}
+      </div>
+      <button type="button" class="fdr-close-btn" onclick="closeFilterDrawer()">Închide</button>
+    </div>`;
+
+  const newBody = panel.querySelector('.fdr-body');
+  if (newBody && prevScroll > 0) newBody.scrollTop = prevScroll;
+}
+
+function openFilterDrawer(mode) {
+  let root = document.getElementById('mx-filter-drawer');
+  if (!root) {
+    root = document.createElement('div');
+    root.id = 'mx-filter-drawer';
+    root.className = 'fdr-backdrop';
+    root.innerHTML = '<div class="fdr-panel" id="mx-filter-panel" role="dialog" aria-modal="true" aria-label="Filtru pentru"></div>';
+    root.addEventListener('click', e => { if (e.target === root) closeFilterDrawer(); });
+    document.body.appendChild(root);
+  }
+  FILTER_UI.open = true;
+  if (mode === 'sort') {
+    FILTER_UI.sections = { sort: true };
+  } else {
+    FILTER_UI.sections = {};
+  }
+  renderFilterDrawerContent();
+  root.classList.add('open');
+  document.body.classList.add('has-filter-drawer');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeFilterDrawer() {
+  FILTER_UI.open = false;
+  const root = document.getElementById('mx-filter-drawer');
+  if (root) root.classList.remove('open');
+  document.body.classList.remove('has-filter-drawer');
+  document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && FILTER_UI.open) closeFilterDrawer(); });
+
 V.produse = (q) => {
-  const cat = q.get('cat') || '', st = q.get('st') || '', s = (q.get('s') || '').trim().toLowerCase(), max = +q.get('max') || 0, sort = q.get('sort') || 'rec';
-  const base = P.filter(p => !s || ((p.name || '') + ' ' + (p.material || '') + ' ' + (p.color || '') + ' ' + catOf(p).name).toLowerCase().includes(s));
-  const f1 = base.filter(p => !cat || p.cat === cat);
-  let list = f1.filter(p => (!st || p.state === st) && (!max || p.priceRON <= max));
-  const sorts = { rec: (a, b) => (a.cat || '').localeCompare(b.cat || '') || b.disc - a.disc, disc: (a, b) => b.disc - a.disc, pa: (a, b) => a.priceRON - b.priceRON, pd: (a, b) => b.priceRON - a.priceRON };
-  list.sort(sorts[sort] || sorts.rec);
-  const o = (k, v, l, n) => `<button class="opt ${String(q.get(k) || '') === String(v) ? 'on' : ''}" onclick="qset('${k}','${v}')">${l}${n != null ? `<em>${n}</em>` : ''}</button>`;
-  const chips = [cat && ['cat', esc(catOf({cat}).name)], st && ['st', esc(stOf({state:st}).name)], s && ['s', `„${esc(s)}”`], max && ['max', `sub ${lei(max)}`]].filter(Boolean);
-  const title = cat ? esc(catOf({cat}).name) : s ? `Rezultate: „${esc(s)}”` : sort === 'disc' ? 'Reduceri' : 'Toate produsele';
-  return head(title, `${list.length} produse · reduceri de până la −${list.length ? Math.max(...list.map(p => p.disc)) : 0}%`, [['#/produse', 'Produse'], ...(cat ? [[null, esc(catOf({cat}).name)]] : [])]) + `
-  <div class="wrap shop"><aside class="filters">
-    <h4>Categorie</h4>${o('cat', '', 'Toate', base.length)}${DATA.categories.map(c => o('cat', c.id, c.name, base.filter(p => p.cat === c.id).length)).join('')}
-    <h4>Stare</h4>${o('st', '', 'Oricare')}${DATA.states.map(x => o('st', x.id, x.name, f1.filter(p => p.state === x.id).length)).join('')}
-    <h4>Buget</h4>${o('max', '', 'Oricât')}${[300, 800, 1500, 3000].map(m => o('max', m, `până la ${lei(m)}`)).join('')}
-  </aside><div>
-    <div class="toolbar"><b>${list.length} produse</b><select class="inp" id="sort" onchange="qset('sort',this.value)">${[['rec','Recomandate'],['disc','Reducere maximă'],['pa','Preț crescător'],['pd','Preț descrescător']].map(([k, l]) => `<option value="${k}" ${sort === k ? 'selected' : ''}>Sortare: ${l}</option>`).join('')}</select></div>
-    ${chips.length ? `<div class="chips">${chips.map(([k, l]) => `<button onclick="qset('${k}','')">${l} ✕</button>`).join('')}<button class="clr" onclick="go('#/produse')">Șterge filtrele</button></div>` : ''}
-    ${list.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${list.map(card).join('')}</div>` : `<div class="empty"><h3>Niciun produs pentru filtrele alese</h3><p>Scoate un filtru sau sună-ne: poate avem piesa în depozit, încă nefotografiată.</p><button class="btn ink sm" onclick="go('#/produse')">Șterge filtrele</button></div>`}
-  </div></div>`;
+  const { f, list, activeCount } = runCatalogFilter(q);
+  const chips = [
+    ...f.cats.map(id => ['cat', id, esc(catOf({ cat: id }).name)]),
+    ...f.sts.map(id => ['st', id, esc(stOf({ state: id }).name)]),
+    ...(f.s ? [['s', '', `„${esc(f.s)}”`]] : []),
+    ...((f.min || f.max) ? [['price', '', f.min && f.max ? `${lei(f.min)} – ${lei(f.max)}` : f.min ? `de la ${lei(f.min)}` : `sub ${lei(f.max)}`]] : []),
+    ...f.cols.map(id => ['col', id, esc((byId(COLOR_FAMILIES, id) || {}).label || id)]),
+    ...f.lats.map(id => ['lat', id, 'Lățime: ' + esc((byId(WIDTH_RANGES, id) || {}).label || id)]),
+    ...f.mats.map(id => ['mat', id, cap(id)])
+  ];
+
+  const singleCat = f.cats.length === 1 ? catOf({ cat: f.cats[0] }).name : '';
+  const title = singleCat ? esc(singleCat) : f.s ? `Rezultate: „${esc(f.s)}”` : f.sort === 'disc' ? 'Reduceri' : 'Toate produsele';
+  const maxD = list.length ? Math.max(...list.map(p => p.disc)) : 0;
+
+  return head(title, `${list.length} produse${maxD > 0 ? ` · reduceri de până la −${maxD}%` : ''}`, [['#/produse', 'Produse'], ...(singleCat ? [[null, esc(singleCat)]] : [])]) + `
+  <div class="wrap shop-full">
+    <div class="fbar">
+      <div class="fbar-btns" role="group" aria-label="Filtrare și ordonare">
+        <button type="button" class="fbar-btn ${activeCount ? 'has' : ''}" onclick="openFilterDrawer('all')">
+          <span>Toate Filtrele${activeCount ? ` (${activeCount})` : ''}</span>
+          ${I.sliders}
+        </button>
+        <button type="button" class="fbar-btn ${f.sort !== 'rec' ? 'has' : ''}" onclick="openFilterDrawer('sort')">
+          <span>Ordonare</span>
+          ${I.sort}
+        </button>
+      </div>
+      <div class="fbar-cnt">${list.length.toLocaleString('ro-RO')} art.</div>
+    </div>
+    ${chips.length ? `<div class="chips">${chips.map(([k, val, lbl]) => {
+      const fn = k === 'price' ? 'setFilterPricePreset(0,0)' : k === 's' ? "setFilterSingleVal('s','')" : `toggleFilterVal('${k}','${esc(val)}')`;
+      return `<button type="button" onclick="${fn}">${lbl} ✕</button>`;
+    }).join('')}<button type="button" class="clr" onclick="resetAllFilters()">Șterge filtrele</button></div>` : ''}
+    ${list.length ? `<div class="grid">${list.map(card).join('')}</div>` : `<div class="empty"><h3>Niciun produs pentru filtrele alese</h3><p>Scoate un filtru sau sună-ne: poate avem piesa în depozit, încă nefotografiată.</p><button type="button" class="btn ink sm" onclick="resetAllFilters()">Șterge filtrele</button></div>`}
+  </div>`;
 };
 
 function getColorHex(colStr) {
@@ -1614,6 +1980,7 @@ function render(keep){
   v.innerHTML = (page === 'produs' || page === 'comanda') ? V[page](id) : (V[page] || V.acasa)(q);
   document.body.classList.toggle('has-sticky-bar', page === 'produs' && !!byId(P, id));
   renderTop();
+  if (FILTER_UI.open) renderFilterDrawerContent();
   if (keep || key === LAST) window.scrollTo(0, y);
   else if (page === 'acasa' && q.get('f')) document.getElementById('faq').scrollIntoView();
   else window.scrollTo(0, 0);
@@ -1636,6 +2003,14 @@ function render(keep){
   window.closeReserveModal = closeReserveModal;
   window.submitReservation = submitReservation;
   window.copyProdLink = copyProdLink;
+  window.openFilterDrawer = openFilterDrawer;
+  window.closeFilterDrawer = closeFilterDrawer;
+  window.toggleDrawerSection = toggleDrawerSection;
+  window.toggleFilterVal = toggleFilterVal;
+  window.setFilterSingleVal = setFilterSingleVal;
+  window.setFilterPricePreset = setFilterPricePreset;
+  window.applyFilterCustomPrice = applyFilterCustomPrice;
+  window.resetAllFilters = resetAllFilters;
   window.changePQ = function(delta, maxStock) {
     PQ = Math.max(1, Math.min(maxStock || 99, PQ + delta));
     const el = document.getElementById('pq');
@@ -1695,10 +2070,29 @@ function render(keep){
   toast('Mesaj trimis cu succes! Revenim în maximum 24h.');
 };
 
+  function syncHeaderMetrics() {
+    const bar = document.getElementById('wpadminbar');
+    let stickyTop = 0;
+    if (bar && bar.getBoundingClientRect) {
+      const rect = bar.getBoundingClientRect();
+      if (rect.height > 0 && rect.bottom > 0) stickyTop = Math.round(rect.bottom);
+    }
+    if (document.documentElement && document.documentElement.style && document.documentElement.style.setProperty) {
+      document.documentElement.style.setProperty('--mx-sticky-top', stickyTop + 'px');
+    }
+    const hdrEl = document.querySelector('header.hdr');
+    if (hdrEl && hdrEl.classList) {
+      hdrEl.classList.toggle('scrolled', (window.scrollY || 0) > 12);
+    }
+  }
+
   function initApp() {
     if (!document.getElementById('view')) return;
     renderStatic();
     render();
+    syncHeaderMetrics();
+    window.addEventListener('scroll', syncHeaderMetrics, { passive: true });
+    window.addEventListener('resize', syncHeaderMetrics, { passive: true });
   }
 
   window.addEventListener('hashchange', () => render());

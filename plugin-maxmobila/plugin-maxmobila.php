@@ -440,14 +440,15 @@ function maxmobila_get_active_data() {
                 }
                 if ( $chosen_term ) {
                     $cat_slug = $chosen_term->slug;
+                    $clean_cat_name = html_entity_decode( wp_specialchars_decode( $chosen_term->name, ENT_QUOTES ), ENT_QUOTES, 'UTF-8' );
                     if ( $cat_slug !== 'uncategorized' && $cat_slug !== 'necategorizat' ) {
                         if ( isset( $cat_index[ $cat_slug ] ) ) {
-                            $defaults['categories'][ $cat_index[ $cat_slug ] ]['name'] = $chosen_term->name;
+                            $defaults['categories'][ $cat_index[ $cat_slug ] ]['name'] = $clean_cat_name;
                         } else {
                             $cat_index[ $cat_slug ] = count( $defaults['categories'] );
                             $defaults['categories'][] = array(
                                 'id'   => $cat_slug,
-                                'name' => $chosen_term->name,
+                                'name' => $clean_cat_name,
                             );
                         }
                     }
@@ -519,7 +520,8 @@ function maxmobila_get_active_data() {
 
                 $stock_qty = $wc_p->is_in_stock() ? ( $wc_p->get_stock_quantity() !== null ? intval( $wc_p->get_stock_quantity() ) : 1 ) : 0;
                 $raw_desc = $wc_p->get_description() ?: $wc_p->get_short_description();
-                $clean_desc = $raw_desc ? trim( wp_strip_all_tags( $raw_desc ) ) : '';
+                $clean_desc = $raw_desc ? trim( html_entity_decode( wp_specialchars_decode( wp_strip_all_tags( $raw_desc ), ENT_QUOTES ), ENT_QUOTES, 'UTF-8' ) ) : '';
+                $clean_name = html_entity_decode( wp_specialchars_decode( $wc_p->get_name(), ENT_QUOTES ), ENT_QUOTES, 'UTF-8' );
 
                 $sort_order = get_post_meta( $p_post->ID, '_maxmobila_sort_order', true );
                 if ( $sort_order === '' || $sort_order === false ) {
@@ -530,7 +532,7 @@ function maxmobila_get_active_data() {
                     'id'         => $sku !== '' ? $sku : (string) $wc_p->get_id(),
                     'wc_id'      => $wc_p->get_id(),
                     'cat'        => $cat_slug,
-                    'name'       => $wc_p->get_name(),
+                    'name'       => $clean_name,
                     'material'   => $material ?: null,
                     'color'      => $color ?: null,
                     'dims'       => $dims ?: null,
@@ -1002,52 +1004,25 @@ function maxmobila_catalog_shortcode( $atts = array() ) {
 
     ob_start();
     ?>
-    <div class="wrap shop maxmobila-catalog-root">
-      <aside class="filters">
-        <h4>Categorie</h4>
-        <button class="opt on" onclick="qset('cat','')">Toate <em><?php echo count( $products ); ?></em></button>
-        <?php foreach ( $categories as $c ) : 
-          $c_count = count( array_filter( $products, function($x) use ($c) { return ($x['cat'] ?? '') === $c['id']; } ) );
-        ?>
-          <button class="opt" onclick="qset('cat','<?php echo esc_attr( $c['id'] ); ?>')">
-            <?php echo esc_html( $c['name'] ); ?> <em><?php echo $c_count; ?></em>
+    <div class="wrap shop-full maxmobila-catalog-root">
+      <div class="fbar">
+        <div class="fbar-btns" role="group" aria-label="Filtrare și ordonare">
+          <button type="button" class="fbar-btn" onclick="openFilterDrawer('all')">
+            <span>Toate Filtrele</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2" fill="#fff"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2" fill="#fff"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2.2" fill="#fff"/></svg>
           </button>
-        <?php endforeach; ?>
-
-        <h4>Stare</h4>
-        <button class="opt on" onclick="qset('st','')">Oricare</button>
-        <?php foreach ( $states as $s ) : 
-          $s_count = count( array_filter( $products, function($x) use ($s) { return ($x['state'] ?? '') === $s['id']; } ) );
-        ?>
-          <button class="opt" onclick="qset('st','<?php echo esc_attr( $s['id'] ); ?>')">
-            <?php echo esc_html( $s['name'] ); ?> <em><?php echo $s_count; ?></em>
+          <button type="button" class="fbar-btn" onclick="openFilterDrawer('sort')">
+            <span>Ordonare</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg>
           </button>
+        </div>
+        <div class="fbar-cnt"><?php echo count( $filtered ); ?> art.</div>
+      </div>
+
+      <div class="grid">
+        <?php foreach ( $filtered as $p ) : ?>
+          <?php echo maxmobila_render_card_html( $p, $cat_map ); ?>
         <?php endforeach; ?>
-
-        <h4>Buget</h4>
-        <button class="opt on" onclick="qset('max','')">Oricât</button>
-        <button class="opt" onclick="qset('max','300')">până la 300 lei</button>
-        <button class="opt" onclick="qset('max','800')">până la 800 lei</button>
-        <button class="opt" onclick="qset('max','1500')">până la 1.500 lei</button>
-        <button class="opt" onclick="qset('max','3000')">până la 3.000 lei</button>
-      </aside>
-
-      <div>
-        <div class="toolbar">
-          <b><?php echo count( $filtered ); ?> produse</b>
-          <select class="inp" id="sort" onchange="qset('sort',this.value)">
-            <option value="rec">Sortare: Recomandate</option>
-            <option value="disc">Sortare: Reducere maximă</option>
-            <option value="pa">Sortare: Preț crescător</option>
-            <option value="pd">Sortare: Preț descrescător</option>
-          </select>
-        </div>
-
-        <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">
-          <?php foreach ( $filtered as $p ) : ?>
-            <?php echo maxmobila_render_card_html( $p, $cat_map ); ?>
-          <?php endforeach; ?>
-        </div>
       </div>
     </div>
     <?php
@@ -1188,6 +1163,14 @@ function maxmobila_shop_shortcode( $atts = array() ) {
               <img src="<?php echo esc_url( MAXMOBILA_ASSETS_URL . 'images/logo-maxmobila-white.png' ); ?>" alt="MaxMobila Outlet" class="logo-img" width="220" height="54" loading="lazy">
             </a>
             <p style="font-size:14px;max-width:320px;margin-top:14px">Mobilă adusă direct din Germania: surplus de stoc, colecții trecute, retururi și expoziție. Showroom și depozit în Satu Mare.</p>
+          </div>
+        </div>
+        <div class="bot">
+          <span>© <?php echo date('Y'); ?> MaxMobila</span>
+          <div class="anpc-wrap">
+            <a href="https://reclamatiisal.anpc.ro/" target="_blank" rel="noopener noreferrer nofollow" class="anpc-sal-link" title="ANPC — Soluționarea Alternativă a Litigiilor">
+              <img src="<?php echo esc_url( MAXMOBILA_ASSETS_URL . 'images/anpc-sal.png' ); ?>" alt="ANPC — Soluționarea Alternativă a Litigiilor (SAL)" width="250" height="50" loading="lazy">
+            </a>
           </div>
         </div></div>
       </footer>

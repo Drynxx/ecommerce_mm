@@ -55,6 +55,14 @@ if ( function_exists('is_shop') && is_shop() ) {
       </a>
       <p style="font-size:14px;max-width:320px;margin-top:14px">Mobilă adusă direct din Germania: surplus de stoc, colecții trecute, retururi și expoziție. Showroom și depozit în Satu Mare.</p>
     </div>
+  </div>
+  <div class="bot">
+    <span>© <?php echo date('Y'); ?> <?php echo esc_html( $store_name ); ?></span>
+    <div class="anpc-wrap">
+      <a href="https://reclamatiisal.anpc.ro/" target="_blank" rel="noopener noreferrer nofollow" class="anpc-sal-link" title="ANPC — Soluționarea Alternativă a Litigiilor">
+        <img src="<?php echo esc_url( plugins_url('assets/images/anpc-sal.png', dirname(__FILE__)) ); ?>" alt="ANPC — Soluționarea Alternativă a Litigiilor (SAL)" width="250" height="50" loading="lazy">
+      </a>
+    </div>
   </div></div>
 </footer>
 <div class="toast" id="toast" role="status"></div>
