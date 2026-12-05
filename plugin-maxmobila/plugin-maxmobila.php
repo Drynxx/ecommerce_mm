@@ -32,8 +32,9 @@ if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 }
 add_filter( 'wpfc_is_cacheable', '__return_false' );
 
-// Include setul de date inițiale
+// Include setul de date inițiale și modulul de gestiune stoc & produse
 require_once MAXMOBILA_PATH . 'maxmobila-data.php';
+require_once MAXMOBILA_PATH . 'includes/admin-stock-manager.php';
 
 // ----------------------------------------------------
 // ACTIVATION & DEACTIVATION HOOKS
@@ -213,7 +214,7 @@ function maxmobila_output_dynamic_opengraph() {
 // ----------------------------------------------------
 // ASSET MANAGEMENT FRONT-END (SCRIPTS & STYLES)
 // ----------------------------------------------------
-add_action( 'wp_enqueue_scripts', 'maxmobila_enqueue_assets' );
+add_action( 'wp_enqueue_scripts', 'maxmobila_enqueue_assets', 999 );
 function maxmobila_enqueue_assets() {
     // Încarcă fonturile Google Montserrat și Inter (stil XXXLutz)
     wp_enqueue_style(
@@ -407,6 +408,8 @@ function maxmobila_get_active_data() {
             $cat_index[ $cat_item['id'] ] = $idx;
         }
 
+        $wc_managed = get_option( 'maxmobila_wc_managed' ) === '1';
+
         $wc_products = get_posts( array(
             'post_type'      => 'product',
             'post_status'    => 'publish',
@@ -415,15 +418,30 @@ function maxmobila_get_active_data() {
             'order'          => 'ASC',
         ) );
 
-        if ( ! empty( $wc_products ) ) {
-            $mapped_products = array();
+        if ( ! empty( $wc_products ) || $wc_managed ) {
+            if ( ! $wc_managed && ! empty( $wc_products ) ) {
+                update_option( 'maxmobila_wc_managed', '1' );
+                $wc_managed = true;
+            }
+
+            $mapped_products  = array();
+            $active_cat_slugs = array();
+
             foreach ( $wc_products as $p_post ) {
                 $wc_p = wc_get_product( $p_post->ID );
                 if ( ! $wc_p ) continue;
 
-                $sku = trim( (string) $wc_p->get_sku() );
+                $is_reserved = get_post_meta( $p_post->ID, '_maxmobila_reserved', true ) === '1';
+                $stock_qty   = $wc_p->is_in_stock() ? ( $wc_p->get_stock_quantity() !== null ? intval( $wc_p->get_stock_quantity() ) : 1 ) : 0;
+
+                // Produsele vândute (stoc 0 și nerezervate) sunt ascunse automat de pe site
+                if ( ! $is_reserved && $stock_qty <= 0 ) {
+                    continue;
+                }
+
+                $sku     = trim( (string) $wc_p->get_sku() );
                 $sku_key = strtolower( $sku );
-                $def_p = ( $sku_key !== '' && isset( $default_by_id[ $sku_key ] ) ) ? $default_by_id[ $sku_key ] : null;
+                $def_p   = ( $sku_key !== '' && isset( $default_by_id[ $sku_key ] ) ) ? $default_by_id[ $sku_key ] : null;
 
                 $terms = wp_get_post_terms( $p_post->ID, 'product_cat' );
                 $chosen_term = null;
@@ -438,41 +456,44 @@ function maxmobila_get_active_data() {
                         $chosen_term = $terms[0];
                     }
                 }
-                if ( $chosen_term ) {
+                if ( $chosen_term && $chosen_term->slug !== 'uncategorized' && $chosen_term->slug !== 'necategorizat' ) {
                     $cat_slug = $chosen_term->slug;
                     $clean_cat_name = html_entity_decode( wp_specialchars_decode( $chosen_term->name, ENT_QUOTES ), ENT_QUOTES, 'UTF-8' );
-                    if ( $cat_slug !== 'uncategorized' && $cat_slug !== 'necategorizat' ) {
-                        if ( isset( $cat_index[ $cat_slug ] ) ) {
-                            $defaults['categories'][ $cat_index[ $cat_slug ] ]['name'] = $clean_cat_name;
-                        } else {
-                            $cat_index[ $cat_slug ] = count( $defaults['categories'] );
-                            $defaults['categories'][] = array(
-                                'id'   => $cat_slug,
-                                'name' => $clean_cat_name,
-                            );
-                        }
+                    if ( isset( $cat_index[ $cat_slug ] ) ) {
+                        $defaults['categories'][ $cat_index[ $cat_slug ] ]['name'] = $clean_cat_name;
+                    } else {
+                        $cat_index[ $cat_slug ] = count( $defaults['categories'] );
+                        $defaults['categories'][] = array(
+                            'id'   => $cat_slug,
+                            'name' => $clean_cat_name,
+                        );
                     }
                 } else {
-                    $cat_slug = $def_p['cat'] ?? 'canapele';
+                    $cat_slug = $def_p['cat'] ?? 'mobilier';
+                    if ( ! isset( $cat_index[ $cat_slug ] ) ) {
+                        $cat_index[ $cat_slug ] = count( $defaults['categories'] );
+                        $defaults['categories'][] = array(
+                            'id'   => $cat_slug,
+                            'name' => ucfirst( $cat_slug ),
+                        );
+                    }
                 }
+                $active_cat_slugs[ $cat_slug ] = true;
 
-                $raw_state = $wc_p->get_attribute( 'stare' );
-                $state = maxmobila_normalize_state_slug( $raw_state, $def_p['state'] ?? 'nou' );
+                $raw_state = get_post_meta( $p_post->ID, '_maxmobila_state', true ) ?: $wc_p->get_attribute( 'stare' );
+                $state     = maxmobila_normalize_state_slug( $raw_state, $def_p['state'] ?? 'nou' );
 
-                $material = $wc_p->get_attribute( 'material' );
-                if ( ! $material ) {
+                $material = get_post_meta( $p_post->ID, '_maxmobila_material', true ) ?: $wc_p->get_attribute( 'material' );
+                if ( ! $material && $def_p ) {
                     $material = $def_p['material'] ?? '';
                 }
 
-                $color = $wc_p->get_attribute( 'culoare' );
-                if ( ! $color ) {
+                $color = get_post_meta( $p_post->ID, '_maxmobila_color', true ) ?: $wc_p->get_attribute( 'culoare' );
+                if ( ! $color && $def_p ) {
                     $color = $def_p['color'] ?? '';
                 }
 
-                $dims = $wc_p->get_attribute( 'dimensiuni' );
-                if ( ! $dims ) {
-                    $dims = get_post_meta( $p_post->ID, '_maxmobila_dims', true );
-                }
+                $dims = get_post_meta( $p_post->ID, '_maxmobila_dims', true ) ?: $wc_p->get_attribute( 'dimensiuni' );
                 if ( ! $dims && $def_p && ! empty( $def_p['dims'] ) ) {
                     $dims = $def_p['dims'];
                 }
@@ -490,7 +511,7 @@ function maxmobila_get_active_data() {
                     $img_key = 'p' . $mm[1];
                 }
                 if ( ! $img_key ) {
-                    $img_key = 'p00';
+                    $img_key = '';
                 }
 
                 $gallery_urls = array();
@@ -505,7 +526,7 @@ function maxmobila_get_active_data() {
                 }
 
                 $regular = floatval( $wc_p->get_regular_price() );
-                $sale = floatval( $wc_p->get_price() );
+                $sale    = floatval( $wc_p->get_price() );
                 if ( ! $sale ) {
                     $sale = $regular;
                 }
@@ -518,14 +539,14 @@ function maxmobila_get_active_data() {
                     $buy_eur = $def_p['buyEUR'] ?? round( $sale / 15 );
                 }
 
-                $stock_qty = $wc_p->is_in_stock() ? ( $wc_p->get_stock_quantity() !== null ? intval( $wc_p->get_stock_quantity() ) : 1 ) : 0;
-                $raw_desc = $wc_p->get_description() ?: $wc_p->get_short_description();
+                $raw_desc   = $wc_p->get_description() ?: $wc_p->get_short_description();
                 $clean_desc = $raw_desc ? trim( html_entity_decode( wp_specialchars_decode( wp_strip_all_tags( $raw_desc ), ENT_QUOTES ), ENT_QUOTES, 'UTF-8' ) ) : '';
                 $clean_name = html_entity_decode( wp_specialchars_decode( $wc_p->get_name(), ENT_QUOTES ), ENT_QUOTES, 'UTF-8' );
 
                 $sort_order = get_post_meta( $p_post->ID, '_maxmobila_sort_order', true );
                 if ( $sort_order === '' || $sort_order === false ) {
-                    $sort_order = 1000 + $p_post->ID;
+                    // Produsele noi adăugate de client apar primele în catalog
+                    $sort_order = - intval( $p_post->ID );
                 }
 
                 $mapped_products[] = array(
@@ -540,7 +561,9 @@ function maxmobila_get_active_data() {
                     'newRON'     => round( $regular ),
                     'priceRON'   => round( $sale ),
                     'buyEUR'     => floatval( $buy_eur ),
-                    'stock'      => $stock_qty,
+                    'stock'      => $is_reserved ? max( 1, $stock_qty ) : $stock_qty,
+                    'reserved'   => $is_reserved,
+                    'featured'   => (bool) $wc_p->get_featured(),
                     'img'        => $img_key,
                     'custom_img' => $img_url ?: '',
                     'gallery'    => $gallery_urls,
@@ -550,16 +573,18 @@ function maxmobila_get_active_data() {
                 );
             }
 
-            if ( ! empty( $mapped_products ) ) {
-                usort( $mapped_products, function( $a, $b ) {
-                    return $a['_order'] <=> $b['_order'];
-                } );
-                foreach ( $mapped_products as &$mp ) {
-                    unset( $mp['_order'] );
-                }
-                unset( $mp );
-                $defaults['products'] = $mapped_products;
+            usort( $mapped_products, function( $a, $b ) {
+                return $a['_order'] <=> $b['_order'];
+            } );
+            foreach ( $mapped_products as &$mp ) {
+                unset( $mp['_order'] );
             }
+            unset( $mp );
+
+            $defaults['products'] = $mapped_products;
+            $defaults['categories'] = array_values( array_filter( $defaults['categories'], function( $c ) use ( $active_cat_slugs ) {
+                return ! empty( $active_cat_slugs[ $c['id'] ] );
+            } ) );
         }
     }
 
@@ -577,14 +602,16 @@ function maxmobila_get_img_html( $p, $class = '' ) {
         return '<img src="' . esc_url( $p['custom_img'] ) . '" alt="' . $alt . '" loading="lazy"' . $cls . '>';
     }
 
-    $img_key = $p['img'] ?? 'p00';
-    $img_file = MAXMOBILA_PATH . 'assets/images/' . $img_key . '.webp';
-    if ( file_exists( $img_file ) ) {
-        $url = MAXMOBILA_ASSETS_URL . 'images/' . $img_key . '.webp';
-        return '<img src="' . esc_url( $url ) . '" alt="' . $alt . '" loading="lazy"' . $cls . '>';
+    $img_key = $p['img'] ?? '';
+    if ( $img_key !== '' ) {
+        $img_file = MAXMOBILA_PATH . 'assets/images/' . $img_key . '.webp';
+        if ( file_exists( $img_file ) ) {
+            $url = MAXMOBILA_ASSETS_URL . 'images/' . $img_key . '.webp';
+            return '<img src="' . esc_url( $url ) . '" alt="' . $alt . '" loading="lazy"' . $cls . '>';
+        }
     }
 
-    return '<svg viewBox="0 0 400 300" class="ph-svg"' . $cls . '><rect width="400" height="300" fill="#f0ede6"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#999" font-family="sans-serif" font-size="20">' . esc_html( $p['name'] ?? 'MaxMobila' ) . '</text></svg>';
+    return '<svg viewBox="0 0 400 300" class="ph-svg"' . $cls . '><rect width="400" height="300" fill="#f5f4f0"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#888" font-family="sans-serif" font-size="16">' . esc_html( $p['name'] ?? 'MaxMobila' ) . '</text></svg>';
 }
 
 function maxmobila_format_lei( $amount ) {
@@ -608,6 +635,7 @@ function maxmobila_render_card_html( $p, $cat_map = array() ) {
     if ( ! empty( $p['newRON'] ) && ! empty( $p['priceRON'] ) && $p['newRON'] > $p['priceRON'] ) {
         $disc = round( ( 1 - $p['priceRON'] / $p['newRON'] ) * 100 );
     }
+    $is_res = ! empty( $p['reserved'] );
 
     $cat_name = isset( $cat_map[ $p['cat'] ] ) ? $cat_map[ $p['cat'] ] : ucfirst( $p['cat'] ?? '' );
     $meta_parts = array_filter( array( $cat_name, $p['material'] ?? '', $p['color'] ?? '' ) );
@@ -616,19 +644,23 @@ function maxmobila_render_card_html( $p, $cat_map = array() ) {
         $meta_str .= '<br>' . esc_html( $p['dims'] );
     }
 
-    $cart_icon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1.5"/><circle cx="19" cy="21" r="1.5"/><path d="M2.5 3h2.7l2.4 12.2a2 2 0 0 0 2 1.6h9.5a2 2 0 0 0 2-1.6L22.5 7H6"/></svg>';
-
-    $html  = '<article class="pc">';
+    $html  = '<article class="pc' . ( $is_res ? ' is-reserved' : '' ) . '">';
     $html .= '<a class="ph" href="#/produs/' . esc_attr( $p['id'] ) . '">' . maxmobila_get_img_html( $p ) . '</a>';
     $html .= '<span class="tl">' . maxmobila_get_st_badge( $p ) . '</span>';
-    $html .= '<span class="tr off">−' . $disc . '%</span>';
+    if ( $is_res ) {
+        $html .= '<span class="tr rsv-pill">REZERVAT</span>';
+    } elseif ( $disc > 0 ) {
+        $html .= '<span class="tr off">−' . $disc . '%</span>';
+    }
     $html .= '<div class="bd">';
     $html .= '<span class="pc-brand">COLECȚIA GERMANIA</span>';
     $html .= '<a href="#/produs/' . esc_attr( $p['id'] ) . '"><h3>' . esc_html( $p['name'] ) . '</h3></a>';
     $html .= '<div class="meta">' . $meta_str . '</div>';
     $html .= '<div class="pr">';
     $html .= '<div>';
-    $html .= '<div class="was">Preț nou: <s>' . maxmobila_format_lei( $p['newRON'] ?? 0 ) . '</s></div>';
+    if ( ! empty( $p['newRON'] ) && $p['newRON'] > ( $p['priceRON'] ?? 0 ) ) {
+        $html .= '<div class="was">Preț nou: <s>' . maxmobila_format_lei( $p['newRON'] ) . '</s></div>';
+    }
     $html .= '<div class="price num">' . maxmobila_format_lei( $p['priceRON'] ?? 0 ) . '</div>';
     $html .= '</div>';
     $html .= '<div class="pc-acts">';
@@ -671,22 +703,34 @@ function maxmobila_hero_shortcode( $atts = array() ) {
             $discs[] = round( ( 1 - $p['priceRON'] / $p['newRON'] ) * 100 );
         }
     }
-    $avg_disc = ! empty( $discs ) ? round( array_sum( $discs ) / count( $discs ) ) : 45;
+    $avg_disc = ! empty( $discs ) ? round( array_sum( $discs ) / count( $discs ) ) : 0;
 
-    $p_by_id = array();
-    foreach ( $products as $p ) {
-        $p_by_id[ $p['id'] ] = $p;
-    }
-    $hero_ids = array( 'm00', 'm43', 'm04' );
     $hero_items = array();
-    foreach ( $hero_ids as $hid ) {
-        if ( isset( $p_by_id[ $hid ] ) ) {
-            $hero_items[] = $p_by_id[ $hid ];
+    foreach ( $products as $p ) {
+        if ( ! empty( $p['featured'] ) && empty( $p['reserved'] ) ) {
+            $hero_items[] = $p;
         }
     }
     if ( count( $hero_items ) < 3 ) {
-        $hero_items = array_slice( $products, 0, 3 );
+        $p_by_id = array();
+        foreach ( $products as $p ) {
+            $p_by_id[ $p['id'] ] = $p;
+        }
+        foreach ( array( 'm00', 'm43', 'm04' ) as $hid ) {
+            if ( isset( $p_by_id[ $hid ] ) && ! in_array( $p_by_id[ $hid ], $hero_items, true ) ) {
+                $hero_items[] = $p_by_id[ $hid ];
+            }
+        }
     }
+    if ( count( $hero_items ) < 3 ) {
+        foreach ( $products as $p ) {
+            if ( ! in_array( $p, $hero_items, true ) ) {
+                $hero_items[] = $p;
+            }
+            if ( count( $hero_items ) >= 3 ) break;
+        }
+    }
+    $hero_items = array_slice( $hero_items, 0, 3 );
 
     $arrow_icon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 5l7 7-7 7"/></svg>';
 
@@ -704,25 +748,44 @@ function maxmobila_hero_shortcode( $atts = array() ) {
           </div>
           <div class="hstats">
             <div><b class="num"><?php echo count( $products ); ?></b><span>produse în stoc</span></div>
-            <div><b class="num">−<?php echo $avg_disc; ?>%</b><span>reducere medie</span></div>
+            <?php if ( $avg_disc > 0 ) : ?>
+              <div><b class="num">−<?php echo $avg_disc; ?>%</b><span>reducere medie</span></div>
+            <?php else : ?>
+              <div><b>100%</b><span>verificate în depozit</span></div>
+            <?php endif; ?>
             <div><b><?php echo intval( $warranty ); ?> ani</b><span>garanție</span></div>
           </div>
         </div>
         <div class="collage">
-          <?php foreach ( $hero_items as $i => $hp ) : 
-            $h_new = floatval( $hp['newRON'] ?? 0 );
-            $h_pri = floatval( $hp['priceRON'] ?? 0 );
-            $hdisc = ( $h_new > 0 && $h_pri > 0 && $h_new > $h_pri ) ? round( ( 1 - $h_pri / $h_new ) * 100 ) : 0;
-          ?>
-            <a class="tile <?php echo $i === 0 ? 'big' : ''; ?>" href="#/produs/<?php echo esc_attr( $hp['id'] ); ?>">
-              <?php echo maxmobila_get_img_html( $hp ); ?>
-              <?php if ( $hdisc > 0 ) : ?><span class="off">−<?php echo $hdisc; ?>%</span><?php endif; ?>
-              <span class="tag">
-                <?php if ( $h_new > $h_pri ) : ?><small><?php echo maxmobila_format_lei( $h_new ); ?></small><?php endif; ?>
-                <b class="num"><?php echo maxmobila_format_lei( $h_pri ); ?></b>
-              </span>
-            </a>
-          <?php endforeach; ?>
+          <?php if ( ! empty( $hero_items ) ) : ?>
+            <?php foreach ( $hero_items as $i => $hp ) : 
+              $h_new = floatval( $hp['newRON'] ?? 0 );
+              $h_pri = floatval( $hp['priceRON'] ?? 0 );
+              $hdisc = ( $h_new > 0 && $h_pri > 0 && $h_new > $h_pri ) ? round( ( 1 - $h_pri / $h_new ) * 100 ) : 0;
+              $h_res = ! empty( $hp['reserved'] );
+            ?>
+              <a class="tile <?php echo $i === 0 ? 'big' : ''; ?>" href="#/produs/<?php echo esc_attr( $hp['id'] ); ?>">
+                <?php echo maxmobila_get_img_html( $hp ); ?>
+                <?php if ( $h_res ) : ?>
+                  <span class="off rsv-pill">REZERVAT</span>
+                <?php elseif ( $hdisc > 0 ) : ?>
+                  <span class="off">−<?php echo $hdisc; ?>%</span>
+                <?php endif; ?>
+                <span class="tag">
+                  <?php if ( $h_new > $h_pri ) : ?><small><?php echo maxmobila_format_lei( $h_new ); ?></small><?php endif; ?>
+                  <b class="num"><?php echo maxmobila_format_lei( $h_pri ); ?></b>
+                </span>
+              </a>
+            <?php endforeach; ?>
+          <?php else : ?>
+            <div class="tile big" style="grid-column:1/-1;text-align:center;padding:36px 24px">
+              <div>
+                <div class="eyebrow">Showroom <?php echo esc_html( $data['store']['city'] ?? 'Satu Mare' ); ?></div>
+                <h3 style="font:800 22px var(--fd);margin:8px 0">Pregătim lotul nou de mobilier din Germania</h3>
+                <p style="color:var(--mut);font-size:14px;max-width:380px;margin:0 auto">Piesele noi sunt verificate și fotografiate în depozit înainte de publicare.</p>
+              </div>
+            </div>
+          <?php endif; ?>
         </div>
       </div>
     </section>
@@ -744,6 +807,10 @@ function maxmobila_categorii_shortcode( $atts = array() ) {
     $data = maxmobila_get_active_data();
     $categories = $data['categories'] ?? array();
     $products = $data['products'] ?? array();
+
+    if ( empty( $categories ) ) {
+        return '';
+    }
 
     $by_cat = array();
     foreach ( $products as $p ) {
@@ -810,8 +877,24 @@ function maxmobila_top_reduceri_shortcode( $atts = array() ) {
     unset( $p );
 
     usort( $products, function( $a, $b ) {
+        $fa = ! empty( $a['featured'] ) ? 1 : 0;
+        $fb = ! empty( $b['featured'] ) ? 1 : 0;
+        if ( $fa !== $fb ) return $fb <=> $fa;
+        $ra = ! empty( $a['reserved'] ) ? 1 : 0;
+        $rb = ! empty( $b['reserved'] ) ? 1 : 0;
+        if ( $ra !== $rb ) return $ra <=> $rb;
         return ( $b['disc'] ?? 0 ) <=> ( $a['disc'] ?? 0 );
     } );
+
+    $has_any_disc = false;
+    foreach ( $products as $chk_p ) {
+        if ( ( $chk_p['disc'] ?? 0 ) > 0 ) {
+            $has_any_disc = true;
+            break;
+        }
+    }
+    $sec_title    = ( ! $has_any_disc && $atts['title'] === 'Cele mai mari reduceri' ) ? 'Piese recomandate din showroom' : $atts['title'];
+    $sec_subtitle = ( ! $has_any_disc && $atts['subtitle'] === 'Față de prețul nou din Germania.' ) ? 'Disponibile imediat în depozitul nostru.' : $atts['subtitle'];
 
     $top_products = array_slice( $products, 0, intval( $atts['limit'] ) );
 
@@ -821,16 +904,25 @@ function maxmobila_top_reduceri_shortcode( $atts = array() ) {
       <div class="wrap">
         <div class="sh">
           <div>
-            <h2><?php echo esc_html( $atts['title'] ); ?></h2>
-            <p><?php echo esc_html( $atts['subtitle'] ); ?></p>
+            <h2><?php echo esc_html( $sec_title ); ?></h2>
+            <p><?php echo esc_html( $sec_subtitle ); ?></p>
           </div>
-          <a class="more" href="#/produse?sort=disc">Vezi toate</a>
+          <?php if ( ! empty( $products ) ) : ?>
+            <a class="more" href="<?php echo $has_any_disc ? '#/produse?sort=disc' : '#/produse'; ?>">Vezi toate</a>
+          <?php endif; ?>
         </div>
-        <div class="grid">
-          <?php foreach ( $top_products as $p ) : ?>
-            <?php echo maxmobila_render_card_html( $p, $cat_map ); ?>
-          <?php endforeach; ?>
-        </div>
+        <?php if ( ! empty( $top_products ) ) : ?>
+          <div class="grid">
+            <?php foreach ( $top_products as $p ) : ?>
+              <?php echo maxmobila_render_card_html( $p, $cat_map ); ?>
+            <?php endforeach; ?>
+          </div>
+        <?php else : ?>
+          <div class="empty">
+            <h3>Catalogul este în curs de actualizare</h3>
+            <p>Adăugăm piese noi din Germania. Sună-ne sau vizitează showroom-ul din <?php echo esc_html( $data['store']['city'] ?? 'Satu Mare' ); ?> pentru disponibilitate imediată.</p>
+          </div>
+        <?php endif; ?>
       </div>
     </section>
     <?php
@@ -1701,18 +1793,65 @@ function maxmobila_handle_submit_reservation() {
 // ----------------------------------------------------
 add_action( 'admin_menu', 'maxmobila_register_admin_menu' );
 function maxmobila_register_admin_menu() {
+    $cap = current_user_can( 'maxmobila_manage_store' ) ? 'maxmobila_manage_store' : 'manage_options';
+
     add_menu_page(
-        'MaxMobila',
+        'MaxMobila — Gestiune Stoc',
         'MaxMobila Outlet',
-        'manage_options',
-        'maxmobila-dashboard',
-        'maxmobila_render_admin_dashboard',
+        $cap,
+        'maxmobila-stock',
+        'maxmobila_render_admin_stock_manager',
         'dashicons-store',
-        30
+        2
     );
 
     add_submenu_page(
+        'maxmobila-stock',
+        'Gestiune Stoc & Produse',
+        '📦 Stoc & Produse',
+        $cap,
+        'maxmobila-stock',
+        'maxmobila_render_admin_stock_manager'
+    );
+
+    add_submenu_page(
+        'maxmobila-stock',
+        'Rezervări Showroom',
+        'Rezervări Showroom',
+        $cap,
+        'maxmobila-reservations',
+        'maxmobila_render_admin_reservations'
+    );
+
+    add_submenu_page(
+        'maxmobila-stock',
+        'Mesaje Showroom',
+        'Mesaje Showroom',
+        $cap,
+        'maxmobila-inquiries',
+        'maxmobila_render_admin_inquiries'
+    );
+
+    add_submenu_page(
+        'maxmobila-stock',
+        'Marje & Profit Intern',
+        'Marje & Profit Intern',
+        $cap,
+        'maxmobila-margins',
+        'maxmobila_render_admin_margins'
+    );
+
+    add_submenu_page(
+        'maxmobila-stock',
+        'Panou General',
+        'Panou General',
+        $cap,
         'maxmobila-dashboard',
+        'maxmobila_render_admin_dashboard'
+    );
+
+    add_submenu_page(
+        'maxmobila-stock',
         'Comenzi MaxMobila',
         'Comenzi',
         'manage_options',
@@ -1721,34 +1860,7 @@ function maxmobila_register_admin_menu() {
     );
 
     add_submenu_page(
-        'maxmobila-dashboard',
-        'Rezervări Showroom',
-        'Rezervări Showroom',
-        'manage_options',
-        'maxmobila-reservations',
-        'maxmobila_render_admin_reservations'
-    );
-
-    add_submenu_page(
-        'maxmobila-dashboard',
-        'Mesaje Showroom',
-        'Mesaje Showroom',
-        'manage_options',
-        'maxmobila-inquiries',
-        'maxmobila_render_admin_inquiries'
-    );
-
-    add_submenu_page(
-        'maxmobila-dashboard',
-        'Marje & Profit Intern',
-        'Marje & Profit Intern',
-        'manage_options',
-        'maxmobila-margins',
-        'maxmobila_render_admin_margins'
-    );
-
-    add_submenu_page(
-        'maxmobila-dashboard',
+        'maxmobila-stock',
         'Sincronizare WooCommerce',
         'Sincronizare WooCommerce',
         'manage_options',
@@ -1757,10 +1869,10 @@ function maxmobila_register_admin_menu() {
     );
 
     add_submenu_page(
-        'maxmobila-dashboard',
+        'maxmobila-stock',
         'Setări MaxMobila',
         'Setări',
-        'manage_options',
+        $cap,
         'maxmobila-settings',
         'maxmobila_render_admin_settings'
     );
@@ -1768,9 +1880,10 @@ function maxmobila_register_admin_menu() {
 
 // Submenu: Panou de control
 function maxmobila_render_admin_dashboard() {
-    $defaults = maxmobila_get_default_data();
-    $orders   = get_option( 'maxmobila_received_orders', array() );
-    $inquiries = get_option( 'maxmobila_contact_inquiries', array() );
+    $active     = maxmobila_get_active_data();
+    $orders     = get_option( 'maxmobila_received_orders', array() );
+    $inquiries  = get_option( 'maxmobila_contact_inquiries', array() );
+    $res_list   = get_option( 'maxmobila_showroom_reservations', array() );
     $store_name = get_option( 'maxmobila_store_name', 'MaxMobila' );
     ?>
     <div class="wrap">
@@ -1778,21 +1891,21 @@ function maxmobila_render_admin_dashboard() {
             <img src="<?php echo esc_url( MAXMOBILA_ASSETS_URL . 'images/logo-maxmobila.png' ); ?>" alt="<?php echo esc_attr( $store_name ); ?>" style="height:44px;width:auto;display:block;">
             <h1 style="margin:0;line-height:1.2;">Panou de Control — <?php echo esc_html( $store_name ); ?> Outlet</h1>
         </div>
-        <div style="display:flex;gap:20px;margin-top:20px;">
-            <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;flex:1;">
-                <h3 style="margin-top:0">Total Produse în Catalog</h3>
-                <p style="font-size:32px;font-weight:bold;margin:10px 0;color:#0073aa"><?php echo count( $defaults['products'] ); ?></p>
-                <p><a href="<?php echo admin_url('admin.php?page=maxmobila-sync'); ?>">Sincronizează cu WooCommerce &rarr;</a></p>
+        <div style="display:flex;gap:20px;margin-top:20px;flex-wrap:wrap;">
+            <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;flex:1;min-width:200px;">
+                <h3 style="margin-top:0">Produse Active pe Site</h3>
+                <p style="font-size:32px;font-weight:bold;margin:10px 0;color:#0073aa"><?php echo count( $active['products'] ?? array() ); ?></p>
+                <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-stock' ) ); ?>">Gestiune Stoc & Produse &rarr;</a></p>
             </div>
-            <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;flex:1;">
-                <h3 style="margin-top:0">Comenzi Înregistrate</h3>
-                <p style="font-size:32px;font-weight:bold;margin:10px 0;color:#46b450"><?php echo count( $orders ); ?></p>
-                <p><a href="<?php echo admin_url('admin.php?page=maxmobila-orders'); ?>">Vezi comenzile &rarr;</a></p>
+            <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;flex:1;min-width:200px;">
+                <h3 style="margin-top:0">Rezervări Showroom</h3>
+                <p style="font-size:32px;font-weight:bold;margin:10px 0;color:#46b450"><?php echo count( $res_list ); ?></p>
+                <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-reservations' ) ); ?>">Vezi rezervările &rarr;</a></p>
             </div>
-            <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;flex:1;">
+            <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;flex:1;min-width:200px;">
                 <h3 style="margin-top:0">Mesaje / Programări Showroom</h3>
                 <p style="font-size:32px;font-weight:bold;margin:10px 0;color:#f56e28"><?php echo count( $inquiries ); ?></p>
-                <p><a href="<?php echo admin_url('admin.php?page=maxmobila-inquiries'); ?>">Vezi mesajele &rarr;</a></p>
+                <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-inquiries' ) ); ?>">Vezi mesajele &rarr;</a></p>
             </div>
         </div>
 
@@ -1908,6 +2021,9 @@ function maxmobila_render_admin_reservations() {
                             <td><?php echo esc_html( $r['obs'] ?? '—' ); ?></td>
                             <td>
                                 <a href="https://wa.me/<?php echo esc_attr( $tel_clean ); ?>?text=<?php echo $wa_msg; ?>" target="_blank" class="button button-small" style="background:#25D366;color:#fff;border-color:#20ba5c;">💬 WhatsApp</a>
+                                <?php if ( ! empty( $r['prodName'] ) ) : ?>
+                                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-stock&s=' . urlencode( $r['prodName'] ) ) ); ?>" class="button button-small">📦 Stoc</a>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -2251,12 +2367,39 @@ function maxmobila_sync_products_to_woocommerce() {
     }
 
     update_option( 'maxmobila_wc_sync_fixed_v2', '1' );
+    update_option( 'maxmobila_wc_managed', '1' );
 
     return $count;
 }
 
 // Submenu: Setări
 function maxmobila_render_admin_settings() {
+    if ( isset( $_POST['maxmobila_create_operator'] ) && check_admin_referer( 'maxmobila_operator_action', 'maxmobila_operator_nonce' ) && current_user_can( 'manage_options' ) ) {
+        $op_user  = sanitize_user( trim( $_POST['op_username'] ?? '' ) );
+        $op_email = sanitize_email( trim( $_POST['op_email'] ?? '' ) );
+        $op_pass  = trim( $_POST['op_password'] ?? '' );
+
+        if ( $op_user === '' || $op_email === '' || $op_pass === '' ) {
+            echo '<div class="notice notice-error is-dismissible"><p>Completează utilizatorul, emailul și parola pentru contul de operator.</p></div>';
+        } else {
+            $existing_uid = username_exists( $op_user ) ?: email_exists( $op_email );
+            if ( $existing_uid ) {
+                wp_set_password( $op_pass, $existing_uid );
+                $u_obj = new WP_User( $existing_uid );
+                $u_obj->set_role( 'maxmobila_operator' );
+                echo '<div class="notice notice-success is-dismissible"><p>Contul de operator <strong>' . esc_html( $u_obj->user_login ) . '</strong> a fost actualizat cu noua parolă și rolul simplificat!</p></div>';
+            } else {
+                $new_uid = wp_create_user( $op_user, $op_pass, $op_email );
+                if ( is_wp_error( $new_uid ) ) {
+                    echo '<div class="notice notice-error is-dismissible"><p>Eroare: ' . esc_html( $new_uid->get_error_message() ) . '</p></div>';
+                } else {
+                    $u_obj = new WP_User( $new_uid );
+                    $u_obj->set_role( 'maxmobila_operator' );
+                    echo '<div class="notice notice-success is-dismissible"><p>✓ Contul simplificat <strong>' . esc_html( $op_user ) . '</strong> a fost creat! La autentificare, clientul va vedea direct panoul de Gestiune Stoc & Produse.</p></div>';
+                }
+            }
+        }
+    }
     if ( isset( $_POST['maxmobila_save_settings'] ) && check_admin_referer( 'maxmobila_settings_save', 'maxmobila_nonce_field' ) ) {
         update_option( 'maxmobila_store_name', sanitize_text_field( $_POST['store_name'] ?? 'MaxMobila' ) );
         update_option( 'maxmobila_tagline', sanitize_text_field( $_POST['tagline'] ?? '' ) );
@@ -2291,6 +2434,7 @@ function maxmobila_render_admin_settings() {
     <div class="wrap" style="max-width:960px">
         <h1>Setări Magazin MaxMobila</h1>
 
+        <?php if ( current_user_can( 'manage_options' ) ) : ?>
         <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;margin:20px 0;">
             <h2 style="margin-top:0">Configurare Pagini Editabile cu Interfață Vizuală</h2>
             <p>Apasă butonul de mai jos pentru a configura automat paginile WordPress (Acasă, Magazin, Despre noi, Contact etc.) folosind <strong>blocurile vizuale Gutenberg</strong>. În editorul paginii vei vedea direct template-ul complet al magazinului și vei putea modifica textele cu un simplu click pe ecran.</p>
@@ -2300,6 +2444,7 @@ function maxmobila_render_admin_settings() {
             </form>
             <p class="description">Fiecare secțiune (Hero, Categorii, Reduceri, Stări, Showroom, FAQ) devine un bloc vizual în editor.</p>
         </div>
+        <?php endif; ?>
 
         <form method="post" action="">
             <?php wp_nonce_field( 'maxmobila_settings_save', 'maxmobila_nonce_field' ); ?>
@@ -2358,6 +2503,47 @@ function maxmobila_render_admin_settings() {
                 <input type="submit" name="maxmobila_save_settings" id="submit" class="button button-primary" value="Salvează setările">
             </p>
         </form>
+
+        <?php if ( current_user_can( 'manage_options' ) ) :
+            $operators = get_users( array( 'role' => 'maxmobila_operator' ) );
+        ?>
+            <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;margin:28px 0;">
+                <h2 style="margin-top:0">👤 Cont Simplificat pentru Client („Operator Magazin”)</h2>
+                <p>Creează un cont dedicat pentru client. Când se autentifică la <a href="<?php echo esc_url( wp_login_url() ); ?>" target="_blank"><code><?php echo esc_html( wp_login_url() ); ?></code></a>, el intră direct în <strong>Gestiune Stoc & Produse</strong> și vede doar meniurile MaxMobila (fără teme, pluginuri sau setări tehnice WordPress).</p>
+
+                <?php if ( ! empty( $operators ) ) : ?>
+                    <p style="background:#f6f7f7;padding:10px 14px;border-radius:6px">
+                        <strong>Conturi active de operator:</strong>
+                        <?php
+                        $op_list = array();
+                        foreach ( $operators as $op ) {
+                            $op_list[] = '<code>' . esc_html( $op->user_login ) . '</code> (' . esc_html( $op->user_email ) . ')';
+                        }
+                        echo implode( ', ', $op_list );
+                        ?>
+                    </p>
+                <?php endif; ?>
+
+                <form method="post" action="" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end;margin-top:14px">
+                    <?php wp_nonce_field( 'maxmobila_operator_action', 'maxmobila_operator_nonce' ); ?>
+                    <div>
+                        <label style="display:block;font-weight:600;margin-bottom:4px">Nume utilizator</label>
+                        <input type="text" name="op_username" required placeholder="Ex: operator_maxmobila" class="regular-text" style="width:100%">
+                    </div>
+                    <div>
+                        <label style="display:block;font-weight:600;margin-bottom:4px">Email client</label>
+                        <input type="email" name="op_email" required placeholder="Ex: contact@maxmobila.ro" class="regular-text" style="width:100%">
+                    </div>
+                    <div>
+                        <label style="display:block;font-weight:600;margin-bottom:4px">Parolă</label>
+                        <input type="text" name="op_password" required placeholder="Alege o parolă" class="regular-text" style="width:100%">
+                    </div>
+                    <div>
+                        <button type="submit" name="maxmobila_create_operator" class="button button-primary" style="min-height:36px;width:100%">Creează / Actualizează Cont</button>
+                    </div>
+                </form>
+            </div>
+        <?php endif; ?>
     </div>
     <?php
 }

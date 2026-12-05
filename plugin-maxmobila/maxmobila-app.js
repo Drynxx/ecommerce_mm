@@ -877,7 +877,10 @@ const ONLINE_ORDER_ENABLED = false;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const lei = n => Math.round(n).toLocaleString('ro-RO') + ' lei';
-const byId = (a, id) => a.find(x => String(x.id) === String(id) || (x.wc_id && String(x.wc_id) === String(id)));
+const byId = (a, id) => {
+  const needle = String(id ?? '').toLowerCase();
+  return a.find(x => String(x.id).toLowerCase() === needle || (x.wc_id && String(x.wc_id).toLowerCase() === needle));
+};
 const I = {
   cart:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>',
   plus:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14M5 12h14"/></svg>',
@@ -893,7 +896,13 @@ const I = {
   sliders:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2.2" fill="#fff"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2.2" fill="#fff"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2.2" fill="#fff"/></svg>',
   sort:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg>',
   chev:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
-  close:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>'
+  close:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  zoom:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.35" y2="16.35"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>'
+};
+
+const fmtCode = id => {
+  const u = String(id || '').toUpperCase();
+  return u.startsWith('MX-') ? u : 'MX-' + u;
 };
 
 /* ---------- state derivat ---------- */
@@ -907,11 +916,14 @@ const P = DATA.products.map(p => {
   const disc = was > price && was > 0 ? Math.max(0, Math.round((1 - price / was) * 100)) : 0;
   return { ...p, newRON: was, priceRON: price, costRON: cost, profitRON: price - cost, mult,
     verdict: mult >= C.good ? 'BUN' : mult >= C.marginal ? 'Marginal' : 'NU',
-    disc };
+    disc,
+    reserved: !!p.reserved,
+    featured: !!p.featured };
 });
 const inCat = id => P.filter(p => p.cat === id);
-const maxDisc = P.length ? Math.max(...P.map(p => p.disc)) : 0;
-const avgDisc = P.length ? Math.round(P.reduce((a, p) => a + p.disc, 0) / P.length) : 0;
+const discItems = P.filter(p => p.disc > 0);
+const maxDisc = discItems.length ? Math.max(...discItems.map(p => p.disc)) : 0;
+const avgDisc = discItems.length ? Math.round(discItems.reduce((a, p) => a + p.disc, 0) / discItems.length) : 0;
 if (!window.MAXMOBILA_ASSETS_URL) {
   const currentScript = document.currentScript;
   if (currentScript && currentScript.src) {
@@ -921,16 +933,18 @@ if (!window.MAXMOBILA_ASSETS_URL) {
   }
 }
 
+const PLACEHOLDER_SVG = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#F5F4F0"/><g fill="none" stroke="#B5B2A8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="135" y="110" width="130" height="65" rx="8"/><path d="M120 140h15v42h-15zM265 140h15v42h-15zM135 175h130M142 175v18M258 175v18"/></g><text x="200" y="222" text-anchor="middle" fill="#8E8B82" font-family="sans-serif" font-size="13" font-weight="600">MaxMobila Showroom</text></svg>');
+
 const imgUrl = (p) => {
-  if (!p) return '';
+  if (!p) return PLACEHOLDER_SVG;
   if (p.custom_img) return p.custom_img;
   if (window.MAXMOBILA_ASSETS_URL && p.img) {
     return window.MAXMOBILA_ASSETS_URL + p.img + '.webp';
   }
-  if (typeof IMGS !== 'undefined' && IMGS[p.img]) {
+  if (typeof IMGS !== 'undefined' && p.img && IMGS[p.img]) {
     return IMGS[p.img];
   }
-  return '';
+  return PLACEHOLDER_SVG;
 };
 const img = (p, cls) => `<img src="${imgUrl(p)}" alt="${esc(p ? p.name : '')}"${cls ? ` class="${cls}"` : ''} loading="lazy">`;
 const cap = v => v ? String(v).charAt(0).toUpperCase() + String(v).slice(1) : '';
@@ -973,21 +987,41 @@ const logoHTML = `<img src="${logoUrl}" alt="MaxMobila Outlet" class="logo-img" 
 const logoFooterHTML = `<img src="${logoDarkUrl}" alt="MaxMobila Outlet" class="logo-img" width="220" height="54" loading="lazy">`;
 const anpcHTML = `<div class="anpc-wrap"><a href="https://reclamatiisal.anpc.ro/" target="_blank" rel="noopener noreferrer nofollow" class="anpc-sal-link" title="ANPC — Soluționarea Alternativă a Litigiilor"><img src="${anpcSalUrl}" alt="ANPC — Soluționarea Alternativă a Litigiilor (SAL)" width="250" height="50" loading="lazy"></a></div>`;
 
+const HOME_URL_CLEAN = (window.MAXMOBILA_HOME_URL || (location.origin + '/')).replace(/\/+$/, '');
+const IS_HOME_PATH = (function() {
+  try {
+    const hp = new URL(HOME_URL_CLEAN + '/', location.origin).pathname.replace(/\/+$/, '');
+    const cp = (location.pathname || '/').replace(/\/+$/, '');
+    return cp === hp;
+  } catch (e) {
+    return (location.pathname || '/') === '/';
+  }
+})();
+
 function renderTop(){
   const { page, q } = parse();
   const activeCats = page === 'produse' ? splitParam(q, 'cat') : page === 'produs' ? [(byId(P, parse().id) || {}).cat].filter(Boolean) : [];
-  document.getElementById('promo').innerHTML = `<span>OUTLET · până la −${maxDisc}% față de prețul nou din Germania</span><span class="sp"></span><span class="o">Showroom & depozit în ${S.city} · ${ONLINE_ORDER_ENABLED ? 'Livrare în toată țara' : 'Rezervă gratuit 48h în magazin'}</span>`;
-  document.getElementById('hdr').innerHTML = `<a class="logo" href="#/acasa" aria-label="MaxMobila, acasă">${logoHTML}</a>
+  const promoLeft = maxDisc > 0 ? `OUTLET · până la −${maxDisc}% față de prețul nou din Germania` : 'OUTLET · Mobilă din Germania verificată în showroom';
+  const homeHref = IS_HOME_PATH ? '#/acasa' : esc(HOME_URL_CLEAN + '/');
+  document.getElementById('promo').innerHTML = `<span>${promoLeft}</span><span class="sp"></span><span class="o">Showroom & depozit în ${esc(S.city)} · ${ONLINE_ORDER_ENABLED ? 'Livrare în toată țara' : 'Rezervă gratuit 48h în magazin'}</span>`;
+  document.getElementById('hdr').innerHTML = `<a class="logo" href="${homeHref}" aria-label="MaxMobila, acasă">${logoHTML}</a>
     <form class="search" onsubmit="event.preventDefault();go('#/produse?s='+encodeURIComponent(this.s.value))"><input id="s" name="s" placeholder="Caută canapea, pat, dulap…" value="${page === 'produse' ? esc(q.get('s') || '') : ''}"><button>Caută</button></form>
     <div class="hlinks"><a class="hl" href="#/contact">${I.pin}<span class="t">Showroom</span></a>${ONLINE_ORDER_ENABLED ? `<a class="hl cartb" href="#/cos">${I.cart}<span class="t">Coș</span>${count() ? `<span class="n">${count()}</span>` : ''}</a>` : ''}</div>`;
-  document.getElementById('cats').innerHTML = DATA.categories.map(c => `<a href="#/produse?cat=${c.id}" class="${activeCats.includes(c.id) ? 'on' : ''}">${esc(c.name)}</a>`).join('') + `<a class="hot" href="#/produse?sort=disc">Reduceri −${maxDisc}%</a>`;
+  const hotLink = maxDisc > 0
+    ? `<a class="hot" href="#/produse?sort=disc">Reduceri −${maxDisc}%</a>`
+    : (P.length ? `<a class="hot" href="#/produse">Toate produsele (${P.length})</a>` : '');
+  document.getElementById('cats').innerHTML = DATA.categories.map(c => `<a href="#/produse?cat=${esc(c.id)}" class="${activeCats.includes(c.id) ? 'on' : ''}">${esc(c.name)}</a>`).join('') + hotLink;
 }
 function renderStatic(){
+  const ftrCats = DATA.categories.length
+    ? DATA.categories.slice(0, 6).map(c => `<a href="#/produse?cat=${esc(c.id)}">${esc(c.name)}</a>`).join('')
+    : '<a href="#/produse">Catalog produse</a>';
+  const homeHref = IS_HOME_PATH ? '#/acasa' : esc(HOME_URL_CLEAN + '/');
   document.getElementById('ftr').innerHTML = `<div class="wrap"><div class="cols">
-    <div><a class="logo" href="#/acasa" aria-label="MaxMobila, acasă">${logoFooterHTML}</a><p style="font-size:14px;max-width:320px;margin-top:14px">Mobilă adusă direct din Germania: surplus de stoc, colecții trecute, retururi și expoziție. Showroom și depozit în ${S.city}.</p></div>
-    <div><h5>Categorii</h5>${DATA.categories.slice(0, 6).map(c => `<a href="#/produse?cat=${c.id}">${c.name}</a>`).join('')}</div>
+    <div><a class="logo" href="${homeHref}" aria-label="MaxMobila, acasă">${logoFooterHTML}</a><p style="font-size:14px;max-width:320px;margin-top:14px">Mobilă adusă direct din Germania: surplus de stoc, colecții trecute, retururi și expoziție. Showroom și depozit în ${esc(S.city)}.</p></div>
+    <div><h5>Categorii</h5>${ftrCats}</div>
     <div><h5>Informații</h5><a href="#/despre">Cum funcționează outlet-ul</a><a href="#/acasa?f=1">Întrebări frecvente</a><a href="#/contact">Showroom & contact</a>${ONLINE_ORDER_ENABLED ? '<a href="#/cos">Coșul meu</a>' : ''}</div>
-    <div><h5>Contact</h5><span style="display:block;font-size:14px;user-select:all">${S.phone}</span><span style="display:block;font-size:14px;user-select:all">${S.email}</span><span style="display:block;font-size:14px">${S.address}</span></div>
+    <div><h5>Contact</h5><span style="display:block;font-size:14px;user-select:all">${esc(S.phone)}</span><span style="display:block;font-size:14px;user-select:all">${esc(S.email)}</span><span style="display:block;font-size:14px">${esc(S.address)}</span></div>
   </div><div class="bot"><span>© ${TODAY.getFullYear()} ${esc(S.name)}</span>${anpcHTML}</div></div>`;
 }
 
@@ -999,41 +1033,49 @@ try { FAV_IDS = JSON.parse(localStorage.getItem('mx_favs') || '{}'); } catch(e) 
 
 const card = p => {
   const isFav = !!FAV_IDS[p.id];
-  return `<article class="pc">
-  <a class="ph" href="#/produs/${p.id}">${img(p)}</a>
-  <span class="tl">${stBadge(p)}</span>${p.disc > 0 ? `<span class="tr off">−${p.disc}%</span>` : ''}
-  <div class="bd"><span class="pc-brand">COLECȚIA GERMANIA</span><a href="#/produs/${p.id}"><h3>${esc(p.name)}</h3></a>
+  const rightPill = p.reserved
+    ? '<span class="tr rsv-pill">REZERVAT</span>'
+    : (p.disc > 0 ? `<span class="tr off">−${p.disc}%</span>` : '');
+  return `<article class="pc${p.reserved ? ' is-reserved' : ''}">
+  <a class="ph" href="#/produs/${esc(p.id)}">${img(p)}</a>
+  <span class="tl">${stBadge(p)}</span>${rightPill}
+  <div class="bd"><span class="pc-brand">COLECȚIA GERMANIA</span><a href="#/produs/${esc(p.id)}"><h3>${esc(p.name)}</h3></a>
     <div class="meta">${meta(p)}${p.dims ? `<br>${esc(p.dims)}` : ''}</div>
     <div class="pr"><div>${p.newRON > p.priceRON ? `<div class="was">Preț nou: <s>${lei(p.newRON)}</s></div>` : ''}<div class="price num">${lei(p.priceRON)}</div></div>
-      <div class="pc-acts"><button type="button" class="pc-fav ${isFav ? 'on' : ''}" onclick="toggleFav('${p.id}',this)" aria-label="Favorite" title="Adaugă la favorite">${isFav ? '♥' : '♡'}</button>${ONLINE_ORDER_ENABLED ? `<button type="button" class="addb" onclick="add('${p.id}')" aria-label="Adaugă în coș" title="Adaugă în coș">${I.cart}</button>` : ''}</div></div></div></article>`;
+      <div class="pc-acts"><button type="button" class="pc-fav ${isFav ? 'on' : ''}" onclick="toggleFav('${esc(p.id)}',this)" aria-label="Favorite" title="Adaugă la favorite">${isFav ? '♥' : '♡'}</button>${ONLINE_ORDER_ENABLED && !p.reserved ? `<button type="button" class="addb" onclick="add('${esc(p.id)}')" aria-label="Adaugă în coș" title="Adaugă în coș">${I.cart}</button>` : ''}</div></div></div></article>`;
 };
 const head = (title, sub, crumbs) => `<section class="pagehead"><div class="wrap"><div class="crumb"><a href="#/acasa">Acasă</a>${(crumbs || []).map(([h, l]) => ` / ${h ? `<a href="${h}">${l}</a>` : l}`).join('')}</div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></section>`;
 
 /* ========================= VIEWS ========================= */
 const V = {};
 V.acasa = () => {
-  const preferredHero = [byId(P, 'm00'), byId(P, 'm43'), byId(P, 'm04')].filter(Boolean);
-  const hero = [...preferredHero, ...P.filter(x => !preferredHero.includes(x))].slice(0, 3);
-  const top = [...P].sort((a, b) => b.disc - a.disc).slice(0, 8);
+  const featHero = P.filter(x => x.featured && !x.reserved);
+  const demoHero = [byId(P, 'm00'), byId(P, 'm43'), byId(P, 'm04')].filter(x => x && !featHero.includes(x));
+  const restHero = P.filter(x => !featHero.includes(x) && !demoHero.includes(x));
+  const hero = [...featHero, ...demoHero, ...restHero].slice(0, 3);
+  const top = [...P].sort((a, b) => (Number(!!b.featured) - Number(!!a.featured)) || (Number(!!a.reserved) - Number(!!b.reserved)) || (b.disc - a.disc)).slice(0, 8);
+  const collageHtml = hero.length
+    ? hero.map((p, i) => `<a class="tile ${i ? '' : 'big'}" href="#/produs/${esc(p.id)}">${img(p)}${p.reserved ? '<span class="off rsv-pill">REZERVAT</span>' : (p.disc > 0 ? `<span class="off">−${p.disc}%</span>` : '')}<span class="tag">${p.newRON > p.priceRON ? `<small>${lei(p.newRON)}</small>` : ''}<b class="num">${lei(p.priceRON)}</b></span></a>`).join('')
+    : `<div class="tile big" style="grid-column:1/-1;text-align:center;padding:36px 24px"><div><div class="eyebrow">Showroom ${esc(S.city)}</div><h3 style="font:800 22px var(--fd);margin:8px 0">Pregătim lotul nou de mobilier din Germania</h3><p style="color:var(--mut);font-size:14px;max-width:380px;margin:0 auto">Piesele noi sunt verificate și fotografiate în depozit înainte de publicare.</p></div></div>`;
   return `
 <section class="hero"><div class="wrap g">
   <div><div class="eyebrow">Direct din Germania</div>
     <h1>Mobilă nemțească.<br><em>Preț de outlet.</em></h1>
     <p class="lead">Canapele, paturi, mese și dulapuri din surplusul magazinelor din Germania. Fiecare piesă are starea scrisă clar: nou, resigilat, expus sau cu mici defecte.</p>
-    <div class="ctas"><a class="btn red" href="#/produse?sort=disc">Vezi reducerile ${I.arrow}</a><a class="btn outl" href="#/produse">Toate produsele</a></div>
-    <div class="hstats"><div><b class="num">${P.length}</b><span>produse în stoc</span></div><div><b class="num">−${avgDisc}%</b><span>reducere medie</span></div><div><b>${S.warrantyYears || 2} ani</b><span>garanție</span></div></div>
+    <div class="ctas"><a class="btn red" href="${maxDisc > 0 ? '#/produse?sort=disc' : '#/produse'}">${maxDisc > 0 ? 'Vezi reducerile' : 'Vezi catalogul'} ${I.arrow}</a><a class="btn outl" href="#/produse">Toate produsele</a></div>
+    <div class="hstats"><div><b class="num">${P.length}</b><span>produse în stoc</span></div>${avgDisc > 0 ? `<div><b class="num">−${avgDisc}%</b><span>reducere medie</span></div>` : `<div><b>100%</b><span>verificate în depozit</span></div>`}<div><b>${S.warrantyYears || 2} ani</b><span>garanție</span></div></div>
   </div>
-  <div class="collage">${hero.map((p, i) => `<a class="tile ${i ? '' : 'big'}" href="#/produs/${p.id}">${img(p)}${p.disc > 0 ? `<span class="off">−${p.disc}%</span>` : ''}<span class="tag">${p.newRON > p.priceRON ? `<small>${lei(p.newRON)}</small>` : ''}<b class="num">${lei(p.priceRON)}</b></span></a>`).join('')}</div>
+  <div class="collage">${collageHtml}</div>
 </div></section>
 
-<section class="sec white"><div class="wrap">
+${DATA.categories.length ? `<section class="sec white"><div class="wrap">
   <div class="sh"><div><h2>Categorii</h2><p>Alege camera, noi avem piesa.</p></div><a class="more" href="#/produse">Toate cele ${P.length} de produse</a></div>
-  <div class="catgrid">${DATA.categories.map(c => { const ps = inCat(c.id); const thumb = ps[0] || P[0]; const subTxt = ps.length ? `${ps.length} produse · de la ${lei(Math.min(...ps.map(p => p.priceRON)))}` : 'În curând'; return `<a class="cat" href="#/produse?cat=${c.id}"><span class="im">${thumb ? img(thumb) : ''}</span><b>${esc(c.name)}</b><span>${subTxt}</span></a>`; }).join('')}</div>
-</div></section>
+  <div class="catgrid">${DATA.categories.map(c => { const ps = inCat(c.id); const thumb = ps[0] || P[0]; const subTxt = ps.length ? `${ps.length} ${ps.length === 1 ? 'produs' : 'produse'} · de la ${lei(Math.min(...ps.map(p => p.priceRON)))}` : 'În curând'; return `<a class="cat" href="#/produse?cat=${esc(c.id)}"><span class="im">${thumb ? img(thumb) : ''}</span><b>${esc(c.name)}</b><span>${subTxt}</span></a>`; }).join('')}</div>
+</div></section>` : ''}
 
 <section class="sec"><div class="wrap">
-  <div class="sh"><div><h2>Cele mai mari reduceri</h2><p>Față de prețul nou din Germania.</p></div><a class="more" href="#/produse?sort=disc">Vezi toate</a></div>
-  <div class="grid">${top.map(card).join('')}</div>
+  <div class="sh"><div><h2>${maxDisc > 0 ? 'Cele mai mari reduceri' : 'Piese recomandate din showroom'}</h2><p>${maxDisc > 0 ? 'Față de prețul nou din Germania.' : 'Disponibile imediat în depozitul nostru.'}</p></div>${P.length ? `<a class="more" href="${maxDisc > 0 ? '#/produse?sort=disc' : '#/produse'}">Vezi toate</a>` : ''}</div>
+  ${top.length ? `<div class="grid">${top.map(card).join('')}</div>` : `<div class="empty"><h3>Catalogul este în curs de actualizare</h3><p>Adăugăm piese noi din Germania. Sună-ne la <b>${esc(S.phone)}</b> sau vizitează showroom-ul din ${esc(S.city)}.</p></div>`}
 </div></section>
 
 <section class="sec white"><div class="wrap">
@@ -1042,8 +1084,8 @@ V.acasa = () => {
 </div></section>
 
 <section class="sec"><div class="wrap"><div class="band">
-  <div><div class="eyebrow" style="color:var(--gold)">Showroom ${S.city}</div><h2>Vezi mobila pe viu înainte să o cumperi</h2><p>Toate produsele sunt în depozitul nostru. Sună, programăm vizita și testezi canapeaua înainte să plătești.</p></div>
-  <div><div class="ph">${S.phone}</div><div class="row"><a class="btn red" href="tel:${S.phoneRaw}">Sună acum</a><a class="btn outl" href="#/contact" style="background:transparent;color:#fff;border-color:#fff">Programează vizita</a></div></div>
+  <div><div class="eyebrow" style="color:var(--gold)">Showroom ${esc(S.city)}</div><h2>Vezi mobila pe viu înainte să o cumperi</h2><p>Toate produsele sunt în depozitul nostru. Sună, programăm vizita și testezi canapeaua înainte să plătești.</p></div>
+  <div><div class="ph">${esc(S.phone)}</div><div class="row"><a class="btn red" href="tel:${esc(S.phoneRaw)}">Sună acum</a><a class="btn outl" href="#/contact" style="background:transparent;color:#fff;border-color:#fff">Programează vizita</a></div></div>
 </div></div></section>
 
 <section class="sec white" id="faq"><div class="wrap"><div class="sh"><div><h2>Întrebări frecvente</h2></div></div>
@@ -1164,11 +1206,11 @@ function runCatalogFilter(q) {
   const list = P.filter(p => matchesFilters(p, f, null));
   const catOrd = id => { const i = DATA.categories.findIndex(c => c.id === id); return i === -1 ? 999 : i; };
   const sorts = {
-    rec: (a, b) => (catOrd(a.cat) - catOrd(b.cat)) || b.disc - a.disc,
-    disc: (a, b) => b.disc - a.disc || a.priceRON - b.priceRON,
+    rec: (a, b) => (Number(!!b.featured) - Number(!!a.featured)) || (Number(!!a.reserved) - Number(!!b.reserved)) || (catOrd(a.cat) - catOrd(b.cat)) || b.disc - a.disc,
+    disc: (a, b) => (Number(!!a.reserved) - Number(!!b.reserved)) || b.disc - a.disc || a.priceRON - b.priceRON,
     pa: (a, b) => a.priceRON - b.priceRON,
     pd: (a, b) => b.priceRON - a.priceRON,
-    stock: (a, b) => (b.stock || 0) - (a.stock || 0) || b.disc - a.disc
+    stock: (a, b) => (Number(!!a.reserved) - Number(!!b.reserved)) || (b.stock || 0) - (a.stock || 0) || b.disc - a.disc
   };
   list.sort(sorts[f.sort] || sorts.rec);
   const activeCount = f.cats.length + f.sts.length + f.cols.length + f.mats.length + f.lats.length + (f.s ? 1 : 0) + (f.min || f.max ? 1 : 0);
@@ -1384,7 +1426,18 @@ function closeFilterDrawer() {
   document.body.style.overflow = '';
 }
 
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && FILTER_UI.open) closeFilterDrawer(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (LIGHTBOX_STATE.open) { closeImgLightbox(); return; }
+    if (FILTER_UI.open) { closeFilterDrawer(); return; }
+    const rm = document.getElementById('mx-reserve-modal');
+    if (rm && rm.style.display === 'flex') closeReserveModal();
+  } else if (LIGHTBOX_STATE.open && e.key === 'ArrowLeft') {
+    stepLightbox(-1);
+  } else if (LIGHTBOX_STATE.open && e.key === 'ArrowRight') {
+    stepLightbox(1);
+  }
+});
 
 V.produse = (q) => {
   const { f, list, activeCount } = runCatalogFilter(q);
@@ -1449,9 +1502,18 @@ function getWhatsAppLink(p) {
   const url = getCleanProdUrl(p.id);
   const st = stOf(p);
   const stTxt = st.short ? `${st.name} (${st.short})` : st.name;
-  const text = `Bună ziua! Vreau să rezerv piesa de pe site:
+  const code = fmtCode(p.id);
+  const text = p.reserved
+    ? `Bună ziua! Am văzut pe site piesa marcată ca REZERVATĂ:
 🛋️ *${p.name || 'Produs'}*
-🏷️ Cod: MX-${String(p.id || '').toUpperCase()}
+🏷️ Cod: ${code}
+💰 Preț: ${lei(p.priceRON || 0)}
+🔗 Link: ${url}
+
+Mai este vreo șansă să revină în stoc sau aveți o piesă similară în depozitul din ${S.city || 'Satu Mare'}?`
+    : `Bună ziua! Vreau să rezerv piesa de pe site:
+🛋️ *${p.name || 'Produs'}*
+🏷️ Cod: ${code}
 💰 Preț: ${lei(p.priceRON || 0)}${p.disc > 0 ? ` (Reducere −${p.disc}%)` : ''}
 📍 Stare: ${stTxt}
 🔗 Link: ${url}
@@ -1462,9 +1524,10 @@ Când pot veni să o văd în depozitul din ${S.city || 'Satu Mare'}?`;
 
 function getShareWhatsAppLink(p) {
   const url = getCleanProdUrl(p.id);
+  const wasTxt = p.newRON > p.priceRON ? ` (Redus de la ${lei(p.newRON)})` : '';
   const text = `Uită-te la piesa asta de mobilă din Germania:
 🛋️ *${p.name}*
-💰 Preț outlet: ${lei(p.priceRON)} (Redus de la ${lei(p.newRON)})
+💰 Preț outlet: ${lei(p.priceRON)}${wasTxt}
 📍 Showroom ${S.city}
 ${url}`;
   return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
@@ -1491,6 +1554,10 @@ function copyProdLink(prodId) {
 function openReserveModal(prodId) {
   const p = byId(P, prodId);
   if (!p) return;
+  if (p.reserved) {
+    toast('Această piesă este deja rezervată în showroom.');
+    return;
+  }
   let modal = document.getElementById('mx-reserve-modal');
   if (!modal) {
     modal = document.createElement('div');
@@ -1504,7 +1571,7 @@ function openReserveModal(prodId) {
       <button type="button" class="mx-modal-close" onclick="closeReserveModal()" aria-label="Închide">✕</button>
       <div id="mx-reserve-box">
         <div class="mx-modal-head">
-          <div class="mx-modal-badge">📍 Depozit & Showroom ${S.city}</div>
+          <div class="mx-modal-badge">📍 Depozit & Showroom ${esc(S.city)}</div>
           <h2>Rezervă piesa gratuit (48 ore)</h2>
           <p>Nu plătești nimic acum. Piesa este păstrată pentru tine la depozit, vii să o testezi pe viu și plătești doar când o ridici.</p>
         </div>
@@ -1513,8 +1580,8 @@ function openReserveModal(prodId) {
           <div class="mx-mp-img">${img(p)}</div>
           <div class="mx-mp-info">
             <b>${esc(p.name)}</b>
-            <div class="mx-mp-meta">${meta(p)} · ${stBadge(p)}</div>
-            <div class="mx-mp-price">${lei(p.priceRON)} <s>${lei(p.newRON)}</s></div>
+            <div class="mx-mp-meta">${meta(p) ? meta(p) + ' · ' : ''}${stBadge(p)}</div>
+            <div class="mx-mp-price">${lei(p.priceRON)}${p.newRON > p.priceRON ? ` <s>${lei(p.newRON)}</s>` : ''}</div>
           </div>
         </div>
 
@@ -1649,6 +1716,90 @@ Puteți să-mi confirmați adresa exactă a depozitului?`;
   }
 }
 
+let LIGHTBOX_STATE = { open: false, imgs: [], idx: 0, alt: '' };
+
+function updateLightboxDom() {
+  const lb = document.getElementById('mx-lightbox');
+  if (!lb || !LIGHTBOX_STATE.imgs.length) return;
+  const total = LIGHTBOX_STATE.imgs.length;
+  const idx = ((LIGHTBOX_STATE.idx % total) + total) % total;
+  LIGHTBOX_STATE.idx = idx;
+  const imgEl = lb.querySelector('.mxlb-img');
+  if (imgEl) {
+    imgEl.src = LIGHTBOX_STATE.imgs[idx];
+    imgEl.alt = LIGHTBOX_STATE.alt || 'Imagine produs';
+  }
+  const cntEl = lb.querySelector('.mxlb-cnt');
+  if (cntEl) {
+    cntEl.textContent = total > 1 ? `${idx + 1} / ${total}` : '';
+  }
+}
+
+function openImgLightbox(startIdx) {
+  if (!LIGHTBOX_STATE.imgs.length) return;
+  if (typeof startIdx === 'number' && startIdx >= 0) {
+    LIGHTBOX_STATE.idx = startIdx;
+  }
+  let lb = document.getElementById('mx-lightbox');
+  if (!lb) {
+    lb = document.createElement('div');
+    lb.id = 'mx-lightbox';
+    lb.className = 'mxlb-backdrop';
+    lb.addEventListener('click', e => {
+      if (e.target === lb || e.target.classList.contains('mxlb-stage')) closeImgLightbox();
+    });
+    document.body.appendChild(lb);
+  }
+  const hasMulti = LIGHTBOX_STATE.imgs.length > 1;
+  lb.innerHTML = `
+    <div class="mxlb-top">
+      <span class="mxlb-cnt">${hasMulti ? `${LIGHTBOX_STATE.idx + 1} / ${LIGHTBOX_STATE.imgs.length}` : ''}</span>
+      <button type="button" class="mxlb-close" onclick="closeImgLightbox()" aria-label="Închide imaginea">${I.close}</button>
+    </div>
+    ${hasMulti ? `<button type="button" class="mxlb-nav prev" onclick="stepLightbox(-1)" aria-label="Imaginea anterioară">‹</button>` : ''}
+    <div class="mxlb-stage">
+      <img class="mxlb-img" src="${esc(LIGHTBOX_STATE.imgs[LIGHTBOX_STATE.idx])}" alt="${esc(LIGHTBOX_STATE.alt)}">
+    </div>
+    ${hasMulti ? `<button type="button" class="mxlb-nav next" onclick="stepLightbox(1)" aria-label="Imaginea următoare">›</button>` : ''}
+  `;
+  LIGHTBOX_STATE.open = true;
+  lb.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function stepLightbox(delta) {
+  if (!LIGHTBOX_STATE.imgs.length) return;
+  LIGHTBOX_STATE.idx = (LIGHTBOX_STATE.idx + delta + LIGHTBOX_STATE.imgs.length) % LIGHTBOX_STATE.imgs.length;
+  updateLightboxDom();
+  const stage = document.getElementById('gal-stage');
+  if (stage) {
+    const stageImg = stage.querySelector('img');
+    if (stageImg) stageImg.src = LIGHTBOX_STATE.imgs[LIGHTBOX_STATE.idx];
+  }
+  document.querySelectorAll('.pd-thumb').forEach((b, i) => b.classList.toggle('on', i === LIGHTBOX_STATE.idx));
+}
+
+function closeImgLightbox() {
+  LIGHTBOX_STATE.open = false;
+  const lb = document.getElementById('mx-lightbox');
+  if (lb) lb.classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function selectProdImg(idx, btnEl) {
+  if (!LIGHTBOX_STATE.imgs[idx]) return;
+  LIGHTBOX_STATE.idx = idx;
+  const stage = document.getElementById('gal-stage');
+  if (stage) {
+    const stageImg = stage.querySelector('img');
+    if (stageImg) stageImg.src = LIGHTBOX_STATE.imgs[idx];
+  }
+  if (btnEl && btnEl.parentElement) {
+    btnEl.parentElement.querySelectorAll('.pd-thumb').forEach(b => b.classList.remove('on'));
+    btnEl.classList.add('on');
+  }
+}
+
 V.produs = (id) => {
   const p = byId(P, id); if (!p) return V.nf('Produsul nu mai este disponibil. Piesele din outlet sunt unice și se pot vinde rapid.');
   RECENT_IDS = [p.id, ...RECENT_IDS.filter(x => x !== p.id)].slice(0, 8);
@@ -1657,7 +1808,7 @@ V.produs = (id) => {
   const s = stOf(p);
   const catName = catOf(p).name;
   const isFav = !!FAV_IDS[p.id];
-  const code = 'MX-' + String(p.id).toUpperCase();
+  const code = fmtCode(p.id);
   const save = Math.max(0, (p.newRON || 0) - (p.priceRON || 0));
   const phone = S.phone || '';
   const phoneRaw = S.phoneRaw || S.phone || '';
@@ -1668,9 +1819,9 @@ V.produs = (id) => {
 
   const mainUrl = imgUrl(p);
   const extraGallery = Array.isArray(p.gallery) ? p.gallery.filter(u => u && u !== mainUrl) : [];
-  const hasRealGallery = extraGallery.length > 0;
-  const galleryImgs = hasRealGallery ? [mainUrl, ...extraGallery].slice(0, 6) : [];
-  const views = [['full', 'Vedere generală'], ['zoom', 'Detaliu textură'], ['left', 'Lateral'], ['detail', 'Detaliu']];
+  const galleryImgs = [mainUrl, ...extraGallery].filter(Boolean);
+  const hasRealGallery = galleryImgs.length > 1;
+  LIGHTBOX_STATE = { open: false, imgs: galleryImgs, idx: 0, alt: p.name || '' };
 
   const specs = [
     ['Dimensiuni', p.dims],
@@ -1684,8 +1835,18 @@ V.produs = (id) => {
 
   const montaj = (DATA.services && DATA.services[0]) ? DATA.services[0] : null;
   const thumbsHtml = hasRealGallery
-    ? galleryImgs.map((u, i) => `<button type="button" class="pd-thumb ${i ? '' : 'on'}" data-v="full" onclick="setProdView('full','Imagine ${i + 1}',this,'${esc(u)}')" aria-label="Imagine ${i + 1}"><img src="${esc(u)}" alt="${esc(p.name)}" loading="lazy"></button>`).join('')
-    : views.map(([k, l], i) => `<button type="button" class="pd-thumb ${i ? '' : 'on'}" data-v="${k}" onclick="setProdView('${k}','${l}',this)" aria-label="${l}">${img(p)}</button>`).join('');
+    ? `<div class="pd-thumbs" role="tablist" aria-label="Imagini produs">
+        ${galleryImgs.map((u, i) => `<button type="button" class="pd-thumb ${i ? '' : 'on'}" onclick="selectProdImg(${i},this)" aria-label="Imagine ${i + 1}"><img src="${esc(u)}" alt="${esc(p.name)} — foto ${i + 1}" loading="lazy"></button>`).join('')}
+      </div>`
+    : '';
+
+  const stageBadge = p.reserved
+    ? '<span class="pd-off rsv">REZERVAT</span>'
+    : (p.disc > 0 ? `<span class="pd-off">−${p.disc}%</span>` : '');
+
+  const stockLine = p.reserved
+    ? `<div class="pd-stock rsv"><i></i>Piesă rezervată momentan în showroom-ul din ${esc(S.city)}</div>`
+    : `<div class="pd-stock ${p.stock <= 1 ? 'low' : ''}"><i></i>${p.stock <= 0 ? 'Indisponibil momentan' : p.stock === 1 ? 'Ultima bucată disponibilă' : `${p.stock} bucăți disponibile`} în showroom-ul din ${esc(S.city)}</div>`;
 
   return `<div class="pd">
   <div class="wrap">
@@ -1696,15 +1857,14 @@ V.produs = (id) => {
     <div class="pd-grid">
       <!-- Galerie -->
       <div class="pd-gal">
-        <div class="pd-stage" id="gal-stage" data-view="full">
-          ${p.disc > 0 ? `<span class="pd-off">−${p.disc}%</span>` : ''}
-          <button type="button" class="pd-fav ${isFav ? 'on' : ''}" onclick="toggleFav('${p.id}', this)" aria-label="Salvează la favorite">${isFav ? '♥' : '♡'}</button>
+        <div class="pd-stage" id="gal-stage" onclick="openImgLightbox()">
+          ${stageBadge}
+          <button type="button" class="pd-fav ${isFav ? 'on' : ''}" onclick="event.stopPropagation();toggleFav('${esc(p.id)}', this)" aria-label="Salvează la favorite">${isFav ? '♥' : '♡'}</button>
           ${img(p)}
+          <button type="button" class="pd-zoom-btn" onclick="event.stopPropagation();openImgLightbox()" aria-label="Mărește imaginea">${I.zoom}<span>Mărește</span></button>
         </div>
-        <div class="pd-thumbs" role="tablist" aria-label="Imagini produs">
-          ${thumbsHtml}
-        </div>
-        <p class="pd-note">Fotografii reale din depozitul nostru din ${esc(S.city)}.</p>
+        ${thumbsHtml}
+        <p class="pd-note">Fotografii reale din depozitul nostru din ${esc(S.city)}. Click pe poză pentru mărire.</p>
       </div>
 
       <!-- Informații -->
@@ -1725,33 +1885,40 @@ V.produs = (id) => {
           ${p.defect ? `<span class="pd-defect">Detaliu estetic: ${esc(p.defect)}</span>` : ''}
         </div>
 
-        <div class="pd-stock ${p.stock <= 1 ? 'low' : ''}">
-          <i></i>${p.stock <= 0 ? 'Indisponibil momentan' : p.stock === 1 ? 'Ultima bucată' : `${p.stock} bucăți`} în showroom-ul din ${esc(S.city)}
-        </div>
+        ${stockLine}
 
         <div class="pd-actions">
-          <button type="button" class="pd-btn primary" onclick="openReserveModal('${p.id}')">
-            ${I.calendar}<span>Rezervă gratuit în magazin</span>
-          </button>
-          <a class="pd-btn wa" href="${getWhatsAppLink(p)}" target="_blank" rel="noopener">
-            ${I.whatsapp}<span>Scrie-ne pe WhatsApp</span>
-          </a>
+          ${p.reserved ? `
+            <button type="button" class="pd-btn reserved" disabled>
+              ${I.calendar}<span>Rezervat momentan în showroom</span>
+            </button>
+            <a class="pd-btn wa" href="${getWhatsAppLink(p)}" target="_blank" rel="noopener">
+              ${I.whatsapp}<span>Întreabă pe WhatsApp (piese similare)</span>
+            </a>
+          ` : `
+            <button type="button" class="pd-btn primary" onclick="openReserveModal('${esc(p.id)}')">
+              ${I.calendar}<span>Rezervă gratuit în magazin</span>
+            </button>
+            <a class="pd-btn wa" href="${getWhatsAppLink(p)}" target="_blank" rel="noopener">
+              ${I.whatsapp}<span>Scrie-ne pe WhatsApp</span>
+            </a>
+          `}
           ${phone ? `<a class="pd-call" href="tel:${esc(phoneRaw)}">${I.phone}<span>Sau sună: <b>${esc(phone)}</b></span></a>` : ''}
         </div>
-        <p class="pd-reassure">Nu plătești nimic acum. Păstrăm piesa 48 de ore, vii s-o vezi și plătești la ridicare.</p>
+        <p class="pd-reassure">${p.reserved ? 'Această piesă este păstrată momentan pentru o vizită în showroom. Scrie-ne pe WhatsApp dacă dorești să te anunțăm în caz că revine în stoc sau să-ți trimitem poze cu piese similare.' : 'Nu plătești nimic acum. Păstrăm piesa 48 de ore, vii s-o vezi și plătești la ridicare.'}</p>
 
         <div class="pd-share">
           <span>Trimite cuiva</span>
           <a href="${getShareWhatsAppLink(p)}" target="_blank" rel="noopener" aria-label="Trimite pe WhatsApp" title="WhatsApp">${I.whatsapp}</a>
           <a href="${getShareFacebookLink(p)}" target="_blank" rel="noopener" aria-label="Distribuie pe Facebook" title="Facebook"><svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.07C24 5.45 18.63.07 12 .07S0 5.45 0 12.07c0 5.99 4.39 10.95 10.13 11.85v-8.38H7.08v-3.47h3.05V9.43c0-3.01 1.79-4.67 4.53-4.67 1.31 0 2.69.24 2.69.24v2.95h-1.51c-1.49 0-1.96.93-1.96 1.87v2.25h3.33l-.53 3.47h-2.8v8.38C19.61 23.03 24 18.06 24 12.07z"/></svg></a>
-          <button type="button" onclick="copyProdLink('${p.id}')" aria-label="Copiază link-ul" title="Copiază link">${I.share}</button>
+          <button type="button" onclick="copyProdLink('${esc(p.id)}')" aria-label="Copiază link-ul" title="Copiază link">${I.share}</button>
         </div>
 
         <dl class="pd-specs">
           ${specs.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}
         </dl>
 
-        ${ONLINE_ORDER_ENABLED ? `<details class="pd-more">
+        ${ONLINE_ORDER_ENABLED && !p.reserved ? `<details class="pd-more">
           <summary>Comandă online</summary>
           <div class="pd-more-body">
             <p>Preferi să comanzi direct de pe site? Adaugă produsul în coș și te sunăm pentru confirmare.</p>
@@ -1761,7 +1928,7 @@ V.produs = (id) => {
                 <span id="pq">${PQ}</span>
                 <button type="button" onclick="changePQ(1, ${p.stock || 1})" aria-label="Mai mult">+</button>
               </div>
-              <button type="button" class="btn ink" style="flex:1" onclick="addCurrentPQ('${p.id}', false)">${I.cart} Adaugă în coș</button>
+              <button type="button" class="btn ink" style="flex:1" onclick="addCurrentPQ('${esc(p.id)}', false)">${I.cart} Adaugă în coș</button>
             </div>
             ${montaj ? `<p class="pd-small">Montaj opțional: ${lei(montaj.priceRON)} / produs.</p>` : ''}
           </div>
@@ -1794,10 +1961,15 @@ V.produs = (id) => {
   </section>` : ''}
 
   <div class="p-mobile-sticky-bar">
-    <div class="p-ms-info"><span class="p-ms-price">${lei(p.priceRON)}</span><span class="p-ms-state">${esc(s.name || '')}</span></div>
+    <div class="p-ms-info"><span class="p-ms-price">${lei(p.priceRON)}</span><span class="p-ms-state">${p.reserved ? 'REZERVAT' : esc(s.name || '')}</span></div>
     <div class="p-ms-acts">
-      <a href="${getWhatsAppLink(p)}" target="_blank" rel="noopener" class="p-ms-btn wa" aria-label="WhatsApp">${I.whatsapp}</a>
-      <button type="button" class="p-ms-btn reserve" onclick="openReserveModal('${p.id}')">Rezervă gratuit</button>
+      ${p.reserved ? `
+        <span class="p-ms-btn reserved">Rezervat</span>
+        <a href="${getWhatsAppLink(p)}" target="_blank" rel="noopener" class="p-ms-btn wa" aria-label="WhatsApp" style="padding:9px 14px">${I.whatsapp}<span>Întreabă</span></a>
+      ` : `
+        <a href="${getWhatsAppLink(p)}" target="_blank" rel="noopener" class="p-ms-btn wa" aria-label="WhatsApp">${I.whatsapp}</a>
+        <button type="button" class="p-ms-btn reserve" onclick="openReserveModal('${esc(p.id)}')">Rezervă gratuit</button>
+      `}
     </div>
   </div>
 </div>`;
@@ -1957,16 +2129,18 @@ function render(keep){
     IS_FIRST_LOAD = false;
     const hasChildren = v.children.length > 0 && v.textContent.trim().length > 0;
     if (hasChildren) {
-      INITIAL_SERVER_CONTENT = v.innerHTML;
-      if (!hasRouteHash || raw === '#/' || raw === '#/acasa') {
+      if (IS_HOME_PATH) {
+        INITIAL_SERVER_CONTENT = v.innerHTML;
+      }
+      if (!hasRouteHash || raw === '#/' || (IS_HOME_PATH && raw === '#/acasa')) {
         renderTop();
         return;
       }
     }
   }
 
-  // If navigating back to root or home, restore editable server content if available
-  if ((!hasRouteHash || raw === '#/' || (page === 'acasa' && !q.get('f'))) && INITIAL_SERVER_CONTENT) {
+  // If navigating back to root or home, restore editable server content only when on the true home path
+  if (IS_HOME_PATH && (!hasRouteHash || raw === '#/' || (page === 'acasa' && !q.get('f'))) && INITIAL_SERVER_CONTENT) {
     v.innerHTML = INITIAL_SERVER_CONTENT;
     renderTop();
     if (keep) window.scrollTo(0, window.scrollY); else window.scrollTo(0, 0);
@@ -2003,6 +2177,10 @@ function render(keep){
   window.closeReserveModal = closeReserveModal;
   window.submitReservation = submitReservation;
   window.copyProdLink = copyProdLink;
+  window.openImgLightbox = openImgLightbox;
+  window.stepLightbox = stepLightbox;
+  window.closeImgLightbox = closeImgLightbox;
+  window.selectProdImg = selectProdImg;
   window.openFilterDrawer = openFilterDrawer;
   window.closeFilterDrawer = closeFilterDrawer;
   window.toggleDrawerSection = toggleDrawerSection;

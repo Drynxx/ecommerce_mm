@@ -23,7 +23,7 @@ $store_name = get_option('maxmobila_store_name', 'MaxMobila');
 <div class="promo"><div class="wrap" id="promo"></div></div>
 <header class="hdr">
   <div class="wrap row" id="hdr">
-    <a class="logo" href="#/acasa" aria-label="MaxMobila, acasă">
+    <a class="logo" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="MaxMobila, acasă">
       <img src="<?php echo esc_url( plugins_url('assets/images/logo-maxmobila.png', dirname(__FILE__)) ); ?>" alt="MaxMobila Outlet" class="logo-img" width="220" height="54" loading="eager">
     </a>
   </div>
@@ -50,7 +50,7 @@ if ( function_exists('is_shop') && is_shop() ) {
 <footer id="ftr">
   <div class="wrap"><div class="cols">
     <div>
-      <a class="logo" href="#/acasa" aria-label="MaxMobila, acasă">
+      <a class="logo" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="MaxMobila, acasă">
         <img src="<?php echo esc_url( plugins_url('assets/images/logo-maxmobila-white.png', dirname(__FILE__)) ); ?>" alt="MaxMobila Outlet" class="logo-img" width="220" height="54" loading="lazy">
       </a>
       <p style="font-size:14px;max-width:320px;margin-top:14px">Mobilă adusă direct din Germania: surplus de stoc, colecții trecute, retururi și expoziție. Showroom și depozit în Satu Mare.</p>
