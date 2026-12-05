@@ -1795,8 +1795,19 @@ add_action( 'admin_menu', 'maxmobila_register_admin_menu' );
 function maxmobila_register_admin_menu() {
     $cap = current_user_can( 'maxmobila_manage_store' ) ? 'maxmobila_manage_store' : 'manage_options';
 
+    $res_list   = get_option( 'maxmobila_showroom_reservations', array() );
+    $res_active = 0;
+    if ( is_array( $res_list ) ) {
+        foreach ( $res_list as $r ) {
+            if ( empty( $r['status'] ) || $r['status'] !== 'done' ) {
+                $res_active++;
+            }
+        }
+    }
+    $res_label = 'Rezervări Showroom' . ( $res_active > 0 ? ' <span class="awaiting-mod count-' . intval( $res_active ) . '"><span class="pending-count">' . intval( $res_active ) . '</span></span>' : '' );
+
     add_menu_page(
-        'MaxMobila — Gestiune Stoc',
+        'MaxMobila — Panou Magazin',
         'MaxMobila Outlet',
         $cap,
         'maxmobila-stock',
@@ -1807,8 +1818,8 @@ function maxmobila_register_admin_menu() {
 
     add_submenu_page(
         'maxmobila-stock',
-        'Gestiune Stoc & Produse',
-        'Stoc & Produse',
+        'Produse & Stoc',
+        'Produse & Stoc',
         $cap,
         'maxmobila-stock',
         'maxmobila_render_admin_stock_manager'
@@ -1817,7 +1828,7 @@ function maxmobila_register_admin_menu() {
     add_submenu_page(
         'maxmobila-stock',
         'Rezervări Showroom',
-        'Rezervări Showroom',
+        $res_label,
         $cap,
         'maxmobila-reservations',
         'maxmobila_render_admin_reservations'
@@ -1834,18 +1845,18 @@ function maxmobila_register_admin_menu() {
 
     add_submenu_page(
         'maxmobila-stock',
-        'Marje & Profit Intern',
-        'Marje & Profit Intern',
+        'Setări Magazin',
+        'Setări Magazin',
         $cap,
-        'maxmobila-margins',
-        'maxmobila_render_admin_margins'
+        'maxmobila-settings',
+        'maxmobila_render_admin_settings'
     );
 
     add_submenu_page(
         'maxmobila-stock',
         'Panou General',
         'Panou General',
-        $cap,
+        'manage_options',
         'maxmobila-dashboard',
         'maxmobila_render_admin_dashboard'
     );
@@ -1866,15 +1877,6 @@ function maxmobila_register_admin_menu() {
         'manage_options',
         'maxmobila-sync',
         'maxmobila_render_admin_sync'
-    );
-
-    add_submenu_page(
-        'maxmobila-stock',
-        'Setări MaxMobila',
-        'Setări',
-        $cap,
-        'maxmobila-settings',
-        'maxmobila_render_admin_settings'
     );
 }
 
@@ -1983,47 +1985,142 @@ function maxmobila_render_admin_orders() {
 
 // Submenu: Rezervări Showroom (Clienți care vin la depozit)
 function maxmobila_render_admin_reservations() {
+    $notice       = '';
     $reservations = get_option( 'maxmobila_showroom_reservations', array() );
+    if ( ! is_array( $reservations ) ) {
+        $reservations = array();
+    }
+
+    if ( $_SERVER['REQUEST_METHOD'] === 'POST' && isset( $_POST['mx_res_nonce'] ) && wp_verify_nonce( $_POST['mx_res_nonce'], 'mx_res_action' ) && current_user_can( 'maxmobila_manage_store' ) ) {
+        $act     = sanitize_key( $_POST['mx_action'] ?? '' );
+        $res_key = sanitize_text_field( wp_unslash( $_POST['res_key'] ?? '' ) );
+        if ( $res_key !== '' && isset( $reservations[ $res_key ] ) ) {
+            if ( $act === 'mark_done' ) {
+                $reservations[ $res_key ]['status'] = 'done';
+                update_option( 'maxmobila_showroom_reservations', $reservations );
+                $notice = '<div class="notice notice-success is-dismissible"><p>Rezervarea <strong>' . esc_html( $res_key ) . '</strong> a fost marcată ca finalizată.</p></div>';
+            } elseif ( $act === 'reopen' ) {
+                $reservations[ $res_key ]['status'] = 'active';
+                update_option( 'maxmobila_showroom_reservations', $reservations );
+                $notice = '<div class="notice notice-info is-dismissible"><p>Rezervarea <strong>' . esc_html( $res_key ) . '</strong> a fost redeschisă.</p></div>';
+            } elseif ( $act === 'delete' ) {
+                unset( $reservations[ $res_key ] );
+                update_option( 'maxmobila_showroom_reservations', $reservations );
+                $notice = '<div class="notice notice-warning is-dismissible"><p>Rezervarea <strong>' . esc_html( $res_key ) . '</strong> a fost ștearsă.</p></div>';
+            }
+        }
+    }
+
+    $cnt_total  = count( $reservations );
+    $cnt_active = 0;
+    $cnt_done   = 0;
+    foreach ( $reservations as $r ) {
+        if ( ! empty( $r['status'] ) && $r['status'] === 'done' ) {
+            $cnt_done++;
+        } else {
+            $cnt_active++;
+        }
+    }
+    $city = get_option( 'maxmobila_city', 'Satu Mare' );
+
+    maxmobila_render_admin_shell_start( 'reservations', array( 'reservations' => $cnt_active ) );
+    echo $notice;
     ?>
-    <div class="wrap">
-        <h1>Rezervări Piese în Showroom & Depozit</h1>
-        <p>Clienți care au rezervat o piesă pe site și vin să o vadă / achite la depozitul din Satu Mare.</p>
+    <div class="mx-page-head">
+        <div>
+            <h1>Rezervări Showroom</h1>
+            <p class="mx-page-sub">Clienți care au rezervat o piesă pe site și vin să o vadă în depozitul din <?php echo esc_html( $city ); ?>.</p>
+        </div>
+    </div>
+
+    <div class="mx-kpi-grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="mx-kpi">
+            <span class="mx-kpi-lbl">Total rezervări</span>
+            <b class="mx-kpi-val"><?php echo $cnt_total; ?></b>
+        </div>
+        <div class="mx-kpi">
+            <span class="mx-kpi-lbl"><span class="mx-dot reserved"></span>Active / de confirmat</span>
+            <b class="mx-kpi-val"><?php echo $cnt_active; ?></b>
+        </div>
+        <div class="mx-kpi">
+            <span class="mx-kpi-lbl"><span class="mx-dot instock"></span>Finalizate</span>
+            <b class="mx-kpi-val"><?php echo $cnt_done; ?></b>
+        </div>
+    </div>
+
+    <div class="mx-panel">
         <?php if ( empty( $reservations ) ) : ?>
-            <p>Nu există încă rezervări de showroom înregistrate.</p>
+            <div class="mx-empty">
+                <h3>Nicio rezervare înregistrată încă</h3>
+                <p>Rezervările trimise de clienți de pe paginile de produs vor apărea automat aici.</p>
+            </div>
         <?php else : ?>
-            <table class="widefat striped">
+            <table class="mx-table">
                 <thead>
                     <tr>
-                        <th>Cod Rezervare</th>
-                        <th>Data</th>
-                        <th>Client</th>
-                        <th>Telefon</th>
-                        <th>Produs Rezervat</th>
-                        <th>Preț</th>
-                        <th>Când vine la depozit</th>
+                        <th>Client & Telefon</th>
+                        <th>Produs rezervat</th>
+                        <th>Când vine</th>
                         <th>Observații</th>
-                        <th>Acțiuni Rapide</th>
+                        <th>Status</th>
+                        <th style="text-align:right">Acțiuni</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ( array_reverse( $reservations ) as $r ) : 
+                    <?php foreach ( array_reverse( $reservations, true ) as $r_key => $r ) :
+                        $is_done   = ( ( $r['status'] ?? '' ) === 'done' );
                         $tel_clean = preg_replace( '/\D/', '', $r['tel'] ?? '' );
-                        $wa_msg = urlencode( 'Bună ziua, ' . ( $r['nume'] ?? 'client' ) . '! Vă contactăm de la MaxMobila Satu Mare privind rezervarea piesei ' . ( $r['prodName'] ?? '' ) . ' (Cod ' . ( $r['id'] ?? '' ) . '). Vă așteptăm cu drag la showroom!' );
+                        $wa_msg    = urlencode( 'Bună ziua, ' . ( $r['nume'] ?? 'client' ) . '! Vă contactăm de la MaxMobila ' . $city . ' privind rezervarea piesei ' . ( $r['prodName'] ?? '' ) . ' (Cod ' . ( $r['id'] ?? $r_key ) . '). Vă așteptăm cu drag la showroom!' );
                     ?>
                         <tr>
-                            <td><strong><?php echo esc_html( $r['id'] ?? '' ); ?></strong></td>
-                            <td><?php echo esc_html( $r['created_at'] ?? '' ); ?></td>
-                            <td><strong><?php echo esc_html( $r['nume'] ?? '' ); ?></strong></td>
-                            <td><a href="tel:<?php echo esc_attr( $r['tel'] ?? '' ); ?>" class="button button-small"><?php echo esc_html( $r['tel'] ?? '' ); ?></a></td>
-                            <td><strong><?php echo esc_html( $r['prodName'] ?? '' ); ?></strong></td>
-                            <td><strong style="color:#d7262e;"><?php echo esc_html( number_format( (float)($r['priceRON'] ?? 0), 0, ',', '.' ) ); ?> lei</strong></td>
-                            <td><span style="background:#e3f1e8;color:#2f7d4f;padding:3px 8px;border-radius:4px;font-weight:bold;"><?php echo esc_html( $r['cand'] ?? 'Curând' ); ?></span></td>
-                            <td><?php echo esc_html( $r['obs'] ?? '—' ); ?></td>
                             <td>
-                                <a href="https://wa.me/<?php echo esc_attr( $tel_clean ); ?>?text=<?php echo $wa_msg; ?>" target="_blank" class="button button-small" style="background:#15803d;color:#fff;border-color:#15803d;">WhatsApp</a>
-                                <?php if ( ! empty( $r['prodName'] ) ) : ?>
-                                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-stock&s=' . urlencode( $r['prodName'] ) ) ); ?>" class="button button-small">Vezi în stoc</a>
+                                <strong><?php echo esc_html( $r['nume'] ?? '' ); ?></strong>
+                                <div class="mx-prod-sub">
+                                    <a href="tel:<?php echo esc_attr( $r['tel'] ?? '' ); ?>" style="color:#111827;font-weight:600;text-decoration:none"><?php echo esc_html( $r['tel'] ?? '' ); ?></a>
+                                    <?php if ( ! empty( $r['created_at'] ) ) : ?> · <?php echo esc_html( $r['created_at'] ); ?><?php endif; ?>
+                                </div>
+                            </td>
+                            <td>
+                                <strong><?php echo esc_html( $r['prodName'] ?? '' ); ?></strong>
+                                <div class="mx-prod-sub">
+                                    <code><?php echo esc_html( $r['id'] ?? $r_key ); ?></code>
+                                    · <strong><?php echo esc_html( number_format( (float) ( $r['priceRON'] ?? 0 ), 0, ',', '.' ) ); ?> lei</strong>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="mx-pill instock"><?php echo esc_html( $r['cand'] ?? 'Curând' ); ?></span>
+                            </td>
+                            <td style="color:#4b5563;max-width:240px">
+                                <?php echo ! empty( $r['obs'] ) ? esc_html( $r['obs'] ) : '—'; ?>
+                            </td>
+                            <td>
+                                <?php if ( $is_done ) : ?>
+                                    <span class="mx-pill sold">Finalizată</span>
+                                <?php else : ?>
+                                    <span class="mx-pill reserved"><span class="mx-dot reserved"></span>Activă</span>
                                 <?php endif; ?>
+                            </td>
+                            <td>
+                                <div class="mx-row-acts">
+                                    <?php if ( $tel_clean ) : ?>
+                                        <a href="https://wa.me/<?php echo esc_attr( $tel_clean ); ?>?text=<?php echo $wa_msg; ?>" target="_blank" rel="noopener" class="mx-btn sm wa">WhatsApp</a>
+                                    <?php endif; ?>
+                                    <?php if ( ! empty( $r['prodName'] ) ) : ?>
+                                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-stock&sq=' . urlencode( $r['prodName'] ) ) ); ?>" class="mx-btn sm">Vezi în stoc</a>
+                                    <?php endif; ?>
+                                    <form method="post" style="margin:0">
+                                        <?php wp_nonce_field( 'mx_res_action', 'mx_res_nonce' ); ?>
+                                        <input type="hidden" name="mx_action" value="<?php echo $is_done ? 'reopen' : 'mark_done'; ?>">
+                                        <input type="hidden" name="res_key" value="<?php echo esc_attr( $r_key ); ?>">
+                                        <button type="submit" class="mx-btn sm"><?php echo $is_done ? 'Redeschide' : 'Finalizează'; ?></button>
+                                    </form>
+                                    <form method="post" style="margin:0" onsubmit="return confirm('Ștergi această rezervare din listă?');">
+                                        <?php wp_nonce_field( 'mx_res_action', 'mx_res_nonce' ); ?>
+                                        <input type="hidden" name="mx_action" value="delete">
+                                        <input type="hidden" name="res_key" value="<?php echo esc_attr( $r_key ); ?>">
+                                        <button type="submit" class="mx-icon-btn danger" title="Șterge">✕</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -2032,35 +2129,84 @@ function maxmobila_render_admin_reservations() {
         <?php endif; ?>
     </div>
     <?php
+    maxmobila_render_admin_shell_end();
 }
 
 // Submenu: Mesaje Showroom
 function maxmobila_render_admin_inquiries() {
+    $notice    = '';
     $inquiries = get_option( 'maxmobila_contact_inquiries', array() );
+    if ( ! is_array( $inquiries ) ) {
+        $inquiries = array();
+    }
+
+    if ( $_SERVER['REQUEST_METHOD'] === 'POST' && isset( $_POST['mx_inq_nonce'] ) && wp_verify_nonce( $_POST['mx_inq_nonce'], 'mx_inq_action' ) && current_user_can( 'maxmobila_manage_store' ) ) {
+        $act   = sanitize_key( $_POST['mx_action'] ?? '' );
+        $i_key = sanitize_text_field( wp_unslash( $_POST['inq_key'] ?? '' ) );
+        if ( $act === 'delete' && $i_key !== '' && isset( $inquiries[ $i_key ] ) ) {
+            unset( $inquiries[ $i_key ] );
+            update_option( 'maxmobila_contact_inquiries', $inquiries );
+            $notice = '<div class="notice notice-warning is-dismissible"><p>Mesajul a fost șters din listă.</p></div>';
+        }
+    }
+
+    maxmobila_render_admin_shell_start( 'inquiries', array( 'inquiries' => count( $inquiries ) ) );
+    echo $notice;
     ?>
-    <div class="wrap">
-        <h1>Mesaje & Programări Showroom</h1>
+    <div class="mx-page-head">
+        <div>
+            <h1>Mesaje & Programări Showroom</h1>
+            <p class="mx-page-sub">Solicitări primite prin formularul de contact de pe site.</p>
+        </div>
+    </div>
+
+    <div class="mx-panel">
         <?php if ( empty( $inquiries ) ) : ?>
-            <p>Nu există încă mesaje primite prin formularul de contact.</p>
+            <div class="mx-empty">
+                <h3>Niciun mesaj primit</h3>
+                <p>Mesajele trimise de vizitatori din pagina Contact vor apărea aici.</p>
+            </div>
         <?php else : ?>
-            <table class="widefat striped">
+            <table class="mx-table">
                 <thead>
                     <tr>
-                        <th>Data</th>
-                        <th>Nume</th>
-                        <th>Telefon</th>
+                        <th>Client & Telefon</th>
                         <th>Subiect</th>
                         <th>Mesaj</th>
+                        <th style="text-align:right">Acțiuni</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ( array_reverse( $inquiries ) as $inq ) : ?>
+                    <?php foreach ( array_reverse( $inquiries, true ) as $i_key => $inq ) :
+                        $tel_clean = preg_replace( '/\D/', '', $inq['tel'] ?? '' );
+                    ?>
                         <tr>
-                            <td><?php echo esc_html( $inq['date'] ); ?></td>
-                            <td><strong><?php echo esc_html( $inq['nume'] ); ?></strong></td>
-                            <td><a href="tel:<?php echo esc_attr( $inq['tel'] ); ?>"><?php echo esc_html( $inq['tel'] ); ?></a></td>
-                            <td><?php echo esc_html( $inq['subiect'] ); ?></td>
-                            <td><?php echo nl2br( esc_html( $inq['mesaj'] ) ); ?></td>
+                            <td>
+                                <strong><?php echo esc_html( $inq['nume'] ?? '' ); ?></strong>
+                                <div class="mx-prod-sub">
+                                    <a href="tel:<?php echo esc_attr( $inq['tel'] ?? '' ); ?>" style="color:#111827;font-weight:600;text-decoration:none"><?php echo esc_html( $inq['tel'] ?? '' ); ?></a>
+                                    <?php if ( ! empty( $inq['date'] ) ) : ?> · <?php echo esc_html( $inq['date'] ); ?><?php endif; ?>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="mx-pill sold"><?php echo esc_html( $inq['subiect'] ?? 'Întrebare' ); ?></span>
+                            </td>
+                            <td style="color:#374151;max-width:380px">
+                                <?php echo ! empty( $inq['mesaj'] ) ? nl2br( esc_html( $inq['mesaj'] ) ) : '—'; ?>
+                            </td>
+                            <td>
+                                <div class="mx-row-acts">
+                                    <?php if ( $tel_clean ) : ?>
+                                        <a href="https://wa.me/<?php echo esc_attr( $tel_clean ); ?>" target="_blank" rel="noopener" class="mx-btn sm wa">WhatsApp</a>
+                                    <?php endif; ?>
+                                    <form method="post" style="margin:0" onsubmit="return confirm('Ștergi acest mesaj?');">
+                                        <?php wp_nonce_field( 'mx_inq_action', 'mx_inq_nonce' ); ?>
+                                        <input type="hidden" name="mx_action" value="delete">
+                                        <input type="hidden" name="inq_key" value="<?php echo esc_attr( $i_key ); ?>">
+                                        <button type="submit" class="mx-icon-btn danger" title="Șterge">✕</button>
+                                    </form>
+                                </div>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -2068,121 +2214,47 @@ function maxmobila_render_admin_inquiries() {
         <?php endif; ?>
     </div>
     <?php
-}
-
-// Submenu: Marje & Profit Intern
-function maxmobila_render_admin_margins() {
-    $defaults = maxmobila_get_active_data();
-    $calc     = $defaults['calc'];
-    $products = $defaults['products'];
-
-    $total_invest = 0;
-    $total_sale   = 0;
-    $total_new    = 0;
-
-    foreach ( $products as $p ) {
-        $cost_ron = ( $p['buyEUR'] + $calc['transportEUR'] ) * $calc['fx'];
-        $cost_total = $cost_ron * ( 1 + $calc['lossPct'] );
-        $total_invest += $cost_total * $p['stock'];
-        $total_sale   += $p['priceRON'] * $p['stock'];
-        $total_new    += $p['newRON'] * $p['stock'];
-    }
-
-    $profit_total = $total_sale - $total_invest;
-    $marja_globala = $total_sale > 0 ? round( ( $profit_total / $total_sale ) * 100, 1 ) : 0;
-    ?>
-    <div class="wrap">
-        <h1>Raport Intern: Marje, Costuri de Achiziție & Profitabilitate</h1>
-        <p>Acest modul a fost mutat complet în panoul securizat WordPress (accesibil doar administratorilor).</p>
-
-        <div style="display:flex;gap:20px;margin:20px 0;">
-            <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;flex:1;">
-                <div style="color:#666;font-size:13px;">Valoare Achiziție Totală (Stoc)</div>
-                <div style="font-size:24px;font-weight:bold;margin-top:6px;"><?php echo maxmobila_format_lei( $total_invest ); ?></div>
-            </div>
-            <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;flex:1;">
-                <div style="color:#666;font-size:13px;">Venit Estimat Vânzare Stoc</div>
-                <div style="font-size:24px;font-weight:bold;margin-top:6px;color:#0073aa;"><?php echo maxmobila_format_lei( $total_sale ); ?></div>
-            </div>
-            <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;flex:1;">
-                <div style="color:#666;font-size:13px;">Profit Brut Estimat</div>
-                <div style="font-size:24px;font-weight:bold;margin-top:6px;color:#46b450;"><?php echo maxmobila_format_lei( $profit_total ); ?></div>
-            </div>
-            <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;flex:1;">
-                <div style="color:#666;font-size:13px;">Marjă Comercială Globală</div>
-                <div style="font-size:24px;font-weight:bold;margin-top:6px;color:#d54e21;"><?php echo $marja_globala; ?>%</div>
-            </div>
-        </div>
-
-        <table class="widefat striped">
-            <thead>
-                <tr>
-                    <th>Produs</th>
-                    <th>Stare</th>
-                    <th>Achiziție (EUR)</th>
-                    <th>Cost Total (RON)</th>
-                    <th>Preț Nou Germania</th>
-                    <th>Preț Outlet MaxMobila</th>
-                    <th>Profit/Buc</th>
-                    <th>Marjă</th>
-                    <th>Stoc</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php foreach ( $products as $p ) : 
-                    $cost_ron = ( $p['buyEUR'] + $calc['transportEUR'] ) * $calc['fx'];
-                    $cost_total = $cost_ron * ( 1 + $calc['lossPct'] );
-                    $profit = $p['priceRON'] - $cost_total;
-                    $marja = $p['priceRON'] > 0 ? round( ( $profit / $p['priceRON'] ) * 100 ) : 0;
-                ?>
-                    <tr>
-                        <td><strong><?php echo esc_html( $p['name'] ); ?></strong><br><small><?php echo esc_html( $p['id'] ); ?></small></td>
-                        <td><?php echo maxmobila_get_st_badge( $p ); ?></td>
-                        <td><?php echo esc_html( $p['buyEUR'] ); ?> €</td>
-                        <td><?php echo maxmobila_format_lei( $cost_total ); ?></td>
-                        <td><s><?php echo maxmobila_format_lei( $p['newRON'] ); ?></s></td>
-                        <td><strong><?php echo maxmobila_format_lei( $p['priceRON'] ); ?></strong></td>
-                        <td style="color:<?php echo $profit > 0 ? '#46b450' : '#dc3232'; ?>"><strong><?php echo maxmobila_format_lei( $profit ); ?></strong></td>
-                        <td><strong><?php echo $marja; ?>%</strong></td>
-                        <td><?php echo esc_html( $p['stock'] ); ?> buc</td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
-    <?php
+    maxmobila_render_admin_shell_end();
 }
 
 // Submenu: Sincronizare WooCommerce
 function maxmobila_render_admin_sync() {
-    $wc_active = class_exists( 'WooCommerce' );
+    $wc_active   = class_exists( 'WooCommerce' );
     $sync_result = '';
 
     if ( $wc_active && isset( $_POST['maxmobila_sync_wc'] ) && check_admin_referer( 'maxmobila_sync_action', 'maxmobila_sync_nonce' ) ) {
-        $count = maxmobila_sync_products_to_woocommerce();
+        $count       = maxmobila_sync_products_to_woocommerce();
         $sync_result = '<div class="notice notice-success is-dismissible"><p>Sincronizare completă! <strong>' . intval( $count ) . '</strong> produse au fost create/actualizate în WooCommerce.</p></div>';
     }
-    ?>
-    <div class="wrap">
-        <h1>Sincronizare cu WooCommerce</h1>
-        <?php echo $sync_result; ?>
 
+    maxmobila_render_admin_shell_start( 'settings' );
+    echo $sync_result;
+    ?>
+    <div class="mx-page-head">
+        <div>
+            <a href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-settings' ) ); ?>" class="mx-editor-back">← Înapoi la Setări</a>
+            <h1>Sincronizare cu WooCommerce</h1>
+        </div>
+    </div>
+
+    <div class="mx-panel" style="max-width:720px">
         <?php if ( ! $wc_active ) : ?>
-            <div class="notice notice-warning">
-                <p>WooCommerce nu este activat. Pluginul funcționează complet autonom, folosind catalogul de produse integrat și sistemul propriu de comenzi.</p>
+            <div class="mx-panel-body">
+                <p style="margin:0;color:#b91c1c">WooCommerce nu este activat. Pluginul folosește catalogul integrat până la activarea WooCommerce.</p>
             </div>
         <?php else : ?>
-            <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;max-width:800px;margin-top:20px;">
-                <h3>Importă cele 49 de produse MaxMobila în catalogul WooCommerce</h3>
-                <p>Apasă butonul de mai jos pentru a genera produsele native WooCommerce, categoriile și atributele (stare, material, culoare, dimensiuni).</p>
+            <div class="mx-panel-head"><h3>Importă catalogul inițial în WooCommerce</h3></div>
+            <div class="mx-panel-body">
+                <p style="margin:0 0 16px;color:#4b5563">Generează sau actualizează produsele demo în WooCommerce cu categorii, dimensiuni, atribute și fotografii distincte în Media Library.</p>
                 <form method="post" action="">
                     <?php wp_nonce_field( 'maxmobila_sync_action', 'maxmobila_sync_nonce' ); ?>
-                    <input type="submit" name="maxmobila_sync_wc" class="button button-primary button-large" value="Sincronizează produsele în WooCommerce acum">
+                    <button type="submit" name="maxmobila_sync_wc" class="mx-btn dark">Sincronizează produsele demo în WooCommerce</button>
                 </form>
             </div>
         <?php endif; ?>
     </div>
     <?php
+    maxmobila_render_admin_shell_end();
 }
 
 function maxmobila_ensure_product_attachment( $img_key, $prod_name = '' ) {
@@ -2374,33 +2446,36 @@ function maxmobila_sync_products_to_woocommerce() {
 
 // Submenu: Setări
 function maxmobila_render_admin_settings() {
+    $notice = '';
+
     if ( isset( $_POST['maxmobila_create_operator'] ) && check_admin_referer( 'maxmobila_operator_action', 'maxmobila_operator_nonce' ) && current_user_can( 'manage_options' ) ) {
         $op_user  = sanitize_user( trim( $_POST['op_username'] ?? '' ) );
         $op_email = sanitize_email( trim( $_POST['op_email'] ?? '' ) );
         $op_pass  = trim( $_POST['op_password'] ?? '' );
 
         if ( $op_user === '' || $op_email === '' || $op_pass === '' ) {
-            echo '<div class="notice notice-error is-dismissible"><p>Completează utilizatorul, emailul și parola pentru contul de operator.</p></div>';
+            $notice = '<div class="notice notice-error is-dismissible"><p>Completează utilizatorul, emailul și parola pentru contul de operator.</p></div>';
         } else {
             $existing_uid = username_exists( $op_user ) ?: email_exists( $op_email );
             if ( $existing_uid ) {
                 wp_set_password( $op_pass, $existing_uid );
                 $u_obj = new WP_User( $existing_uid );
                 $u_obj->set_role( 'maxmobila_operator' );
-                echo '<div class="notice notice-success is-dismissible"><p>Contul de operator <strong>' . esc_html( $u_obj->user_login ) . '</strong> a fost actualizat cu noua parolă și rolul simplificat!</p></div>';
+                $notice = '<div class="notice notice-success is-dismissible"><p>Contul de operator <strong>' . esc_html( $u_obj->user_login ) . '</strong> a fost actualizat cu noua parolă și rolul simplificat.</p></div>';
             } else {
                 $new_uid = wp_create_user( $op_user, $op_pass, $op_email );
                 if ( is_wp_error( $new_uid ) ) {
-                    echo '<div class="notice notice-error is-dismissible"><p>Eroare: ' . esc_html( $new_uid->get_error_message() ) . '</p></div>';
+                    $notice = '<div class="notice notice-error is-dismissible"><p>Eroare: ' . esc_html( $new_uid->get_error_message() ) . '</p></div>';
                 } else {
                     $u_obj = new WP_User( $new_uid );
                     $u_obj->set_role( 'maxmobila_operator' );
-                    echo '<div class="notice notice-success is-dismissible"><p>Contul simplificat <strong>' . esc_html( $op_user ) . '</strong> a fost creat. La autentificare, clientul va vedea direct panoul de Gestiune Stoc & Produse.</p></div>';
+                    $notice = '<div class="notice notice-success is-dismissible"><p>Contul simplificat <strong>' . esc_html( $op_user ) . '</strong> a fost creat. La autentificare, clientul va vedea direct panoul de Gestiune Stoc & Produse.</p></div>';
                 }
             }
         }
     }
-    if ( isset( $_POST['maxmobila_save_settings'] ) && check_admin_referer( 'maxmobila_settings_save', 'maxmobila_nonce_field' ) ) {
+
+    if ( isset( $_POST['maxmobila_save_settings'] ) && check_admin_referer( 'maxmobila_settings_save', 'maxmobila_nonce_field' ) && current_user_can( 'maxmobila_manage_store' ) ) {
         update_option( 'maxmobila_store_name', sanitize_text_field( $_POST['store_name'] ?? 'MaxMobila' ) );
         update_option( 'maxmobila_tagline', sanitize_text_field( $_POST['tagline'] ?? '' ) );
         update_option( 'maxmobila_phone', sanitize_text_field( $_POST['phone'] ?? '' ) );
@@ -2408,16 +2483,17 @@ function maxmobila_render_admin_settings() {
         update_option( 'maxmobila_email', sanitize_email( $_POST['email'] ?? '' ) );
         update_option( 'maxmobila_city', sanitize_text_field( $_POST['city'] ?? '' ) );
         update_option( 'maxmobila_address', sanitize_text_field( $_POST['address'] ?? '' ) );
-        update_option( 'maxmobila_free_ship', intval( $_POST['free_ship'] ?? 2500 ) );
         update_option( 'maxmobila_warranty', intval( $_POST['warranty'] ?? 2 ) );
-        update_option( 'maxmobila_takeover_frontpage', isset( $_POST['takeover_frontpage'] ) ? '1' : '0' );
-
-        echo '<div class="notice notice-success is-dismissible"><p>Setările au fost salvate cu succes!</p></div>';
+        if ( current_user_can( 'manage_options' ) ) {
+            update_option( 'maxmobila_free_ship', intval( $_POST['free_ship'] ?? 2500 ) );
+            update_option( 'maxmobila_takeover_frontpage', isset( $_POST['takeover_frontpage'] ) ? '1' : '0' );
+        }
+        $notice = '<div class="notice notice-success is-dismissible"><p>Setările magazinului au fost salvate.</p></div>';
     }
 
-    if ( isset( $_POST['maxmobila_generate_pages'] ) && check_admin_referer( 'maxmobila_gen_pages_action', 'maxmobila_gen_pages_nonce' ) ) {
-        $count = maxmobila_create_default_pages( true );
-        echo '<div class="notice notice-success is-dismissible"><p><strong>Paginile WordPress au fost configurate cu succes cu blocurile vizuale!</strong> Deschide <a href="' . esc_url( admin_url( 'edit.php?post_type=page' ) ) . '">Meniul Pagini</a> pentru a le edita direct pe ecran.</p></div>';
+    if ( isset( $_POST['maxmobila_generate_pages'] ) && check_admin_referer( 'maxmobila_gen_pages_action', 'maxmobila_gen_pages_nonce' ) && current_user_can( 'manage_options' ) ) {
+        $count  = maxmobila_create_default_pages( true );
+        $notice = '<div class="notice notice-success is-dismissible"><p><strong>Paginile WordPress au fost configurate cu succes cu blocurile vizuale.</strong> Deschide <a href="' . esc_url( admin_url( 'edit.php?post_type=page' ) ) . '">Meniul Pagini</a> pentru editare vizuală.</p></div>';
     }
 
     $store_name = get_option( 'maxmobila_store_name', 'MaxMobila' );
@@ -2430,120 +2506,150 @@ function maxmobila_render_admin_settings() {
     $free_ship  = get_option( 'maxmobila_free_ship', 2500 );
     $warranty   = get_option( 'maxmobila_warranty', 2 );
     $takeover   = get_option( 'maxmobila_takeover_frontpage', '1' );
+
+    maxmobila_render_admin_shell_start( 'settings' );
+    echo $notice;
     ?>
-    <div class="wrap" style="max-width:960px">
-        <h1>Setări Magazin MaxMobila</h1>
-
-        <?php if ( current_user_can( 'manage_options' ) ) : ?>
-        <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;margin:20px 0;">
-            <h2 style="margin-top:0">Configurare Pagini Editabile cu Interfață Vizuală</h2>
-            <p>Apasă butonul de mai jos pentru a configura automat paginile WordPress (Acasă, Magazin, Despre noi, Contact etc.) folosind <strong>blocurile vizuale Gutenberg</strong>. În editorul paginii vei vedea direct template-ul complet al magazinului și vei putea modifica textele cu un simplu click pe ecran.</p>
-            <form method="post" action="" style="margin-bottom:15px;">
-                <?php wp_nonce_field( 'maxmobila_gen_pages_action', 'maxmobila_gen_pages_nonce' ); ?>
-                <input type="submit" name="maxmobila_generate_pages" class="button button-primary button-large" value="Configurează Paginile cu Interfață Vizuală Gutenberg" onclick="return confirm('Doriți să configurați paginile MaxMobila cu șablonul vizual complet?');">
-            </form>
-            <p class="description">Fiecare secțiune (Hero, Categorii, Reduceri, Stări, Showroom, FAQ) devine un bloc vizual în editor.</p>
+    <div class="mx-page-head">
+        <div>
+            <h1>Setări Magazin</h1>
+            <p class="mx-page-sub">Actualizează datele de contact ale showroom-ului, garanția și contul dedicat pentru operator.</p>
         </div>
-        <?php endif; ?>
+    </div>
 
-        <form method="post" action="">
-            <?php wp_nonce_field( 'maxmobila_settings_save', 'maxmobila_nonce_field' ); ?>
-            <h2>Date Magazin</h2>
-            <table class="form-table">
-                <tr>
-                    <th><label for="store_name">Nume Magazin / Brand</label></th>
-                    <td>
-                        <input name="store_name" id="store_name" type="text" value="<?php echo esc_attr( $store_name ); ?>" class="regular-text">
-                        <p class="description">Poți folosi <code>MaxMobila</code> sau <code>Mobexa</code>.</p>
-                    </td>
-                </tr>
-                <tr>
-                    <th><label for="tagline">Slogan</label></th>
-                    <td><input name="tagline" id="tagline" type="text" value="<?php echo esc_attr( $tagline ); ?>" class="regular-text"></td>
-                </tr>
-                <tr>
-                    <th><label for="phone">Telefon afișat</label></th>
-                    <td><input name="phone" id="phone" type="text" value="<?php echo esc_attr( $phone ); ?>" class="regular-text"></td>
-                </tr>
-                <tr>
-                    <th><label for="phone_raw">Telefon link (tel:)</label></th>
-                    <td><input name="phone_raw" id="phone_raw" type="text" value="<?php echo esc_attr( $phone_raw ); ?>" class="regular-text"></td>
-                </tr>
-                <tr>
-                    <th><label for="email">Email contact</label></th>
-                    <td><input name="email" id="email" type="email" value="<?php echo esc_attr( $email ); ?>" class="regular-text"></td>
-                </tr>
-                <tr>
-                    <th><label for="city">Oraș showroom / depozit</label></th>
-                    <td><input name="city" id="city" type="text" value="<?php echo esc_attr( $city ); ?>" class="regular-text"></td>
-                </tr>
-                <tr>
-                    <th><label for="address">Adresă completă</label></th>
-                    <td><input name="address" id="address" type="text" value="<?php echo esc_attr( $address ); ?>" class="regular-text"></td>
-                </tr>
-                <tr>
-                    <th><label for="free_ship">Prag livrare gratuită (lei)</label></th>
-                    <td><input name="free_ship" id="free_ship" type="number" value="<?php echo esc_attr( $free_ship ); ?>" class="small-text"> lei</td>
-                </tr>
-                <tr>
-                    <th><label for="warranty">Ani garanție</label></th>
-                    <td><input name="warranty" id="warranty" type="number" value="<?php echo esc_attr( $warranty ); ?>" class="small-text"> ani</td>
-                </tr>
-                <tr>
-                    <th>Afișare pe prima pagină</th>
-                    <td>
-                        <label>
-                            <input name="takeover_frontpage" type="checkbox" value="1" <?php checked( $takeover, '1' ); ?>>
-                            Afișează șablonul MaxMobila pe prima pagină a site-ului
-                        </label>
-                    </td>
-                </tr>
-            </table>
-            <p class="submit">
-                <input type="submit" name="maxmobila_save_settings" id="submit" class="button button-primary" value="Salvează setările">
-            </p>
-        </form>
+    <!-- Card 1: Date Showroom & Contact -->
+    <div class="mx-panel">
+        <div class="mx-panel-head">
+            <div>
+                <h2>Date Showroom & Contact</h2>
+                <p class="mx-panel-sub">Aceste informații apar în antet, subsol, pagina de produs și mesajele WhatsApp.</p>
+            </div>
+        </div>
+        <div class="mx-panel-body">
+            <form method="post" action="">
+                <?php wp_nonce_field( 'maxmobila_settings_save', 'maxmobila_nonce_field' ); ?>
+                <div class="mx-field-row">
+                    <div class="mx-field">
+                        <label for="store_name">Nume magazin / brand</label>
+                        <input name="store_name" id="store_name" type="text" value="<?php echo esc_attr( $store_name ); ?>">
+                    </div>
+                    <div class="mx-field">
+                        <label for="tagline">Slogan</label>
+                        <input name="tagline" id="tagline" type="text" value="<?php echo esc_attr( $tagline ); ?>">
+                    </div>
+                </div>
 
-        <?php if ( current_user_can( 'manage_options' ) ) :
-            $operators = get_users( array( 'role' => 'maxmobila_operator' ) );
-        ?>
-            <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;margin:28px 0;">
-                <h2 style="margin-top:0">Cont simplificat pentru client („Operator Magazin”)</h2>
-                <p>Creează un cont dedicat pentru client. Când se autentifică la <a href="<?php echo esc_url( wp_login_url() ); ?>" target="_blank"><code><?php echo esc_html( wp_login_url() ); ?></code></a>, el intră direct în <strong>Gestiune Stoc & Produse</strong> și vede doar meniurile MaxMobila (fără teme, pluginuri sau setări tehnice WordPress).</p>
+                <div class="mx-field-row">
+                    <div class="mx-field">
+                        <label for="phone">Telefon afișat</label>
+                        <input name="phone" id="phone" type="text" value="<?php echo esc_attr( $phone ); ?>">
+                    </div>
+                    <div class="mx-field">
+                        <label for="phone_raw">Telefon WhatsApp / link tel:</label>
+                        <input name="phone_raw" id="phone_raw" type="text" value="<?php echo esc_attr( $phone_raw ); ?>">
+                    </div>
+                </div>
 
-                <?php if ( ! empty( $operators ) ) : ?>
-                    <p style="background:#f6f7f7;padding:10px 14px;border-radius:6px">
-                        <strong>Conturi active de operator:</strong>
-                        <?php
-                        $op_list = array();
-                        foreach ( $operators as $op ) {
-                            $op_list[] = '<code>' . esc_html( $op->user_login ) . '</code> (' . esc_html( $op->user_email ) . ')';
-                        }
-                        echo implode( ', ', $op_list );
-                        ?>
-                    </p>
+                <div class="mx-field-row">
+                    <div class="mx-field">
+                        <label for="email">Email contact</label>
+                        <input name="email" id="email" type="email" value="<?php echo esc_attr( $email ); ?>">
+                    </div>
+                    <div class="mx-field">
+                        <label for="city">Oraș showroom / depozit</label>
+                        <input name="city" id="city" type="text" value="<?php echo esc_attr( $city ); ?>">
+                    </div>
+                </div>
+
+                <div class="mx-field-row">
+                    <div class="mx-field">
+                        <label for="address">Adresă completă showroom</label>
+                        <input name="address" id="address" type="text" value="<?php echo esc_attr( $address ); ?>">
+                    </div>
+                    <div class="mx-field">
+                        <label for="warranty">Ani garanție afișați pe site</label>
+                        <input name="warranty" id="warranty" type="number" min="1" max="10" value="<?php echo esc_attr( $warranty ); ?>">
+                    </div>
+                </div>
+
+                <?php if ( current_user_can( 'manage_options' ) ) : ?>
+                    <div class="mx-field-row" style="margin-top:4px;padding-top:14px;border-top:1px solid #f3f4f6">
+                        <div class="mx-field">
+                            <label for="free_ship">Prag livrare gratuită (lei — când comanda online e activă)</label>
+                            <input name="free_ship" id="free_ship" type="number" value="<?php echo esc_attr( $free_ship ); ?>">
+                        </div>
+                        <div class="mx-field" style="display:flex;align-items:flex-end">
+                            <label class="mx-check-card" style="width:100%">
+                                <input name="takeover_frontpage" type="checkbox" value="1" <?php checked( $takeover, '1' ); ?>>
+                                <span>
+                                    <strong>Afișează șablonul MaxMobila pe prima pagină</strong>
+                                    <small>Încarcă catalogul și designul MaxMobila automat la rădăcina site-ului.</small>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
                 <?php endif; ?>
 
-                <form method="post" action="" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end;margin-top:14px">
+                <div style="margin-top:16px;padding-top:14px;border-top:1px solid #f3f4f6;display:flex;justify-content:flex-end">
+                    <button type="submit" name="maxmobila_save_settings" value="1" class="mx-btn primary">Salvează setările</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <?php if ( current_user_can( 'manage_options' ) ) :
+        $operators = get_users( array( 'role' => 'maxmobila_operator' ) );
+    ?>
+        <!-- Card 2: Cont Operator Magazin -->
+        <div class="mx-panel">
+            <div class="mx-panel-head">
+                <div>
+                    <h2>Cont simplificat pentru client („Operator Magazin”)</h2>
+                    <p class="mx-panel-sub">La autentificare la <code><?php echo esc_html( wp_login_url() ); ?></code>, clientul intră direct în <strong>Produse & Stoc</strong> fără meniurile tehnice WordPress.</p>
+                </div>
+            </div>
+            <div class="mx-panel-body">
+                <?php if ( ! empty( $operators ) ) : ?>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+                        <?php foreach ( $operators as $op ) : ?>
+                            <span class="mx-pill instock"><?php echo esc_html( $op->user_login ); ?> · <?php echo esc_html( $op->user_email ); ?></span>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+
+                <form method="post" action="" class="mx-field-row three" style="align-items:end">
                     <?php wp_nonce_field( 'maxmobila_operator_action', 'maxmobila_operator_nonce' ); ?>
-                    <div>
-                        <label style="display:block;font-weight:600;margin-bottom:4px">Nume utilizator</label>
-                        <input type="text" name="op_username" required placeholder="Ex: operator_maxmobila" class="regular-text" style="width:100%">
+                    <div class="mx-field" style="margin:0">
+                        <label for="op_username">Nume utilizator</label>
+                        <input type="text" id="op_username" name="op_username" required placeholder="Ex: operator_maxmobila">
                     </div>
-                    <div>
-                        <label style="display:block;font-weight:600;margin-bottom:4px">Email client</label>
-                        <input type="email" name="op_email" required placeholder="Ex: contact@maxmobila.ro" class="regular-text" style="width:100%">
+                    <div class="mx-field" style="margin:0">
+                        <label for="op_email">Email client</label>
+                        <input type="email" id="op_email" name="op_email" required placeholder="Ex: contact@maxmobila.ro">
                     </div>
-                    <div>
-                        <label style="display:block;font-weight:600;margin-bottom:4px">Parolă</label>
-                        <input type="text" name="op_password" required placeholder="Alege o parolă" class="regular-text" style="width:100%">
+                    <div class="mx-field" style="margin:0">
+                        <label for="op_password">Parolă</label>
+                        <input type="text" id="op_password" name="op_password" required placeholder="Alege o parolă">
                     </div>
-                    <div>
-                        <button type="submit" name="maxmobila_create_operator" class="button button-primary" style="min-height:36px;width:100%">Creează / Actualizează Cont</button>
+                    <div style="grid-column:1/-1;display:flex;justify-content:flex-end;margin-top:4px">
+                        <button type="submit" name="maxmobila_create_operator" value="1" class="mx-btn dark">Creează / Actualizează Cont</button>
                     </div>
                 </form>
             </div>
-        <?php endif; ?>
-    </div>
+        </div>
+
+        <!-- Card 3: Unelte tehnice (restrâns implicit) -->
+        <details class="mx-details-box">
+            <summary>Unelte tehnice & mentenanță (doar administrator)</summary>
+            <div class="mx-panel-body" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+                <form method="post" action="" style="margin:0">
+                    <?php wp_nonce_field( 'maxmobila_gen_pages_action', 'maxmobila_gen_pages_nonce' ); ?>
+                    <button type="submit" name="maxmobila_generate_pages" value="1" class="mx-btn" onclick="return confirm('Doriți să configurați paginile MaxMobila cu șablonul vizual complet?');">Configurează paginile Gutenberg</button>
+                </form>
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-sync' ) ); ?>" class="mx-btn ghost">Deschide Sincronizare WooCommerce →</a>
+            </div>
+        </details>
+    <?php endif; ?>
     <?php
+    maxmobila_render_admin_shell_end();
 }
