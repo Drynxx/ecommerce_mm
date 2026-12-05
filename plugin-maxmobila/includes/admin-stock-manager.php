@@ -485,9 +485,9 @@ function maxmobila_render_wc_product_metabox( $post ) {
         <div>
             <label for="mx_mb_avail">Status Disponibilitate pe Site</label>
             <select id="mx_mb_avail" name="mx_mb_avail">
-                <option value="instock" <?php selected( $avail, 'instock' ); ?>>🟢 În stoc (Disponibil)</option>
-                <option value="reserved" <?php selected( $avail, 'reserved' ); ?>>🟡 Rezervat în Showroom (apare cu badge REZERVAT)</option>
-                <option value="sold" <?php selected( $avail, 'sold' ); ?>>⚪ Vândut — Stoc 0 (ascuns de pe site)</option>
+                <option value="instock" <?php selected( $avail, 'instock' ); ?>>În stoc (Disponibil)</option>
+                <option value="reserved" <?php selected( $avail, 'reserved' ); ?>>Rezervat în showroom (afișat cu eticheta REZERVAT)</option>
+                <option value="sold" <?php selected( $avail, 'sold' ); ?>>Vândut — Stoc 0 (ascuns de pe site)</option>
             </select>
         </div>
         <div>
@@ -522,7 +522,7 @@ function maxmobila_render_wc_product_metabox( $post ) {
         <div class="full">
             <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
                 <input type="checkbox" name="mx_mb_featured" value="1" <?php checked( $featured ); ?>>
-                <span><strong>★ Promovat pe prima pagină</strong> (apare prioritar în Hero și Recomandate)</span>
+                <span><strong>Promovat pe prima pagină</strong> (apare prioritar în Hero și Recomandate)</span>
             </label>
         </div>
     </div>
@@ -627,7 +627,7 @@ function maxmobila_render_admin_stock_manager() {
 
                 $saved_id = maxmobila_save_wc_product_outlet_fields( $edit_id, $fields );
                 if ( $saved_id ) {
-                    $notice = '<div class="notice notice-success is-dismissible"><p>✓ Produsul <strong>' . esc_html( $title ) . '</strong> a fost salvat și actualizat imediat pe site!</p></div>';
+                    $notice = '<div class="notice notice-success is-dismissible"><p>Produsul <strong>' . esc_html( $title ) . '</strong> a fost salvat și actualizat imediat pe site.</p></div>';
                     $_GET['edit_prod'] = null;
                 }
             }
@@ -918,44 +918,61 @@ function maxmobila_render_admin_stock_manager() {
     $form_open = $edit_data !== null || empty( $all_items ) || isset( $_GET['add_new'] );
     ?>
     <style>
-        .mx-adm-wrap{max-width:1240px;margin:16px 20px 40px 0}
-        .mx-adm-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-        .mx-adm-top h1{margin:0;font-size:24px;font-weight:700}
+        .mx-adm-wrap{max-width:1240px;margin:16px 20px 40px 0;color:#111827}
+        .mx-adm-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+        .mx-adm-top h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-0.01em;color:#111827}
         .mx-adm-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
-        .mx-stat-card{background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:14px 16px;text-decoration:none;color:#1d2327;transition:.15s;display:block}
-        .mx-stat-card:hover,.mx-stat-card.on{border-color:#E2001A;box-shadow:0 2px 8px rgba(0,0,0,.06)}
-        .mx-stat-card small{display:block;color:#646970;font-size:12px;font-weight:600;text-transform:uppercase}
-        .mx-stat-card b{display:block;font-size:24px;margin-top:4px;line-height:1.1}
-        .mx-card{background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:20px;margin-bottom:20px}
+        .mx-stat-card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:14px 18px;text-decoration:none;color:#111827;transition:.15s;display:block}
+        .mx-stat-card:hover{border-color:#9ca3af}
+        .mx-stat-card.on{border-color:#111827;box-shadow:inset 0 -2px 0 #111827}
+        .mx-stat-card small{display:inline-flex;align-items:center;gap:6px;color:#6b7280;font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+        .mx-stat-card b{display:block;font-size:24px;font-weight:700;color:#111827;margin-top:4px;line-height:1.1;font-variant-numeric:tabular-nums}
+        .mx-dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex-shrink:0}
+        .mx-dot.instock{background:#16a34a}
+        .mx-dot.reserved{background:#d97706}
+        .mx-dot.sold{background:#9ca3af}
+        .mx-card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:20px;margin-bottom:20px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+        .mx-card summary{cursor:pointer;font-size:15px;font-weight:600;color:#111827;outline:0;list-style:none;display:flex;align-items:center;justify-content:space-between}
+        .mx-card summary::-webkit-details-marker{display:none}
+        .mx-card summary:after{content:"+";font-size:18px;font-weight:400;color:#6b7280;line-height:1}
+        .mx-card[open] summary:after{content:"−"}
         .mx-form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 18px}
         .mx-form-grid .span2{grid-column:span 2}
         .mx-form-grid .full{grid-column:1/-1}
-        .mx-field label{display:block;font-weight:600;font-size:13px;margin-bottom:5px;color:#1d2327}
-        .mx-field label i{color:#E2001A;font-style:normal}
-        .mx-field input[type="text"],.mx-field input[type="number"],.mx-field select,.mx-field textarea{width:100%;min-height:38px;border:1px solid #8c8f94;border-radius:5px;padding:6px 10px;font-size:14px;box-sizing:border-box}
-        .mx-upload-zone{border:2px dashed #c3c4c7;border-radius:8px;padding:18px;text-align:center;background:#f9f9f9;cursor:pointer;transition:.15s}
-        .mx-upload-zone:hover{border-color:#1d2327;background:#f0f0f1}
+        .mx-field label{display:block;font-weight:600;font-size:13px;margin-bottom:5px;color:#111827}
+        .mx-field label i{color:#d90429;font-style:normal}
+        .mx-field input[type="text"],.mx-field input[type="number"],.mx-field select,.mx-field textarea{width:100%;min-height:38px;border:1px solid #d1d5db;border-radius:6px;padding:6px 10px;font-size:14px;box-sizing:border-box;background:#fff;color:#111827}
+        .mx-field input[type="text"]:focus,.mx-field input[type="number"]:focus,.mx-field select:focus,.mx-field textarea:focus{border-color:#111827;outline:none;box-shadow:0 0 0 1px #111827}
+        .mx-upload-zone{display:block;border:1px dashed #cbd5e1;border-radius:8px;padding:20px;text-align:center;background:#f8fafc;cursor:pointer;transition:.15s}
+        .mx-upload-zone:hover{border-color:#64748b;background:#f1f5f9}
         .mx-existing-imgs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-        .mx-eimg{position:relative;width:86px;border:1px solid #dcdcde;border-radius:6px;padding:4px;background:#fff;text-align:center;font-size:11px}
+        .mx-eimg{position:relative;width:86px;border:1px solid #e5e7eb;border-radius:6px;padding:4px;background:#fff;text-align:center;font-size:11px}
         .mx-eimg img{width:100%;height:64px;object-fit:contain;display:block;margin-bottom:4px}
-        .mx-btn-red{background:#E2001A!important;border-color:#E2001A!important;color:#fff!important;font-weight:600!important;padding:6px 18px!important;min-height:38px!important;border-radius:5px!important;cursor:pointer}
-        .mx-btn-red:hover{background:#ba0015!important}
+        .mx-btn-red{background:#d90429!important;border-color:#d90429!important;color:#fff!important;font-weight:600!important;padding:6px 18px!important;min-height:38px!important;border-radius:6px!important;cursor:pointer;box-shadow:none!important}
+        .mx-btn-red:hover{background:#b80422!important;border-color:#b80422!important}
         .mx-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-        .mx-tbl{width:100%;border-collapse:collapse;background:#fff;border:1px solid #dcdcde;border-radius:8px;overflow:hidden}
-        .mx-tbl th,.mx-tbl td{padding:10px 12px;border-bottom:1px solid #f0f0f1;text-align:left;vertical-align:middle;font-size:13.5px}
-        .mx-tbl th{background:#f6f7f7;font-weight:600;font-size:12px;text-transform:uppercase;color:#50575e}
-        .mx-thumb{width:54px;height:44px;object-fit:contain;background:#f9f9f9;border:1px solid #eee;border-radius:4px;display:block}
-        .mx-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;font-size:11.5px;font-weight:700}
-        .mx-pill.instock{background:#e6f4ea;color:#1e7e34}
-        .mx-pill.reserved{background:#fef3e2;color:#b25e09}
-        .mx-pill.sold{background:#f0f0f1;color:#646970}
-        .mx-star{background:none;border:0;cursor:pointer;font-size:20px;line-height:1;padding:2px 6px;color:#c3c4c7}
-        .mx-star.on{color:#f59e0b}
-        .mx-qbtns{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
-        .mx-qbtn{border:1px solid #c3c4c7;background:#fff;border-radius:4px;padding:4px 8px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;color:#1d2327}
-        .mx-qbtn:hover{border-color:#1d2327;background:#f6f7f7}
-        .mx-qbtn.active{background:#1d2327;color:#fff;border-color:#1d2327}
-        .mx-qbtn.del{color:#b32d2e;border-color:#f1b0b7}
+        .mx-tbl{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden}
+        .mx-tbl th,.mx-tbl td{padding:12px 14px;border-bottom:1px solid #f3f4f6;text-align:left;vertical-align:middle;font-size:13.5px}
+        .mx-tbl th{background:#f9fafb;font-weight:600;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:#6b7280;padding:11px 14px}
+        .mx-tbl tbody tr:hover td{background:#fafafa}
+        .mx-thumb{width:54px;height:44px;object-fit:contain;background:#f9fafb;border:1px solid #e5e7eb;border-radius:4px;display:block}
+        .mx-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600}
+        .mx-pill.instock{background:#ecfdf3;color:#027a48}
+        .mx-pill.reserved{background:#fffaeb;color:#b54708}
+        .mx-pill.sold{background:#f3f4f6;color:#4b5563}
+        .mx-stepper{display:inline-flex;border:1px solid #d1d5db;border-radius:5px;overflow:hidden;margin-left:6px;vertical-align:middle;background:#fff}
+        .mx-stepper form{display:inline-flex;margin:0}
+        .mx-stepper button{border:0;background:#fff;padding:3px 9px;font-size:13px;font-weight:600;cursor:pointer;color:#374151;line-height:1.4}
+        .mx-stepper form+form button{border-left:1px solid #e5e7eb}
+        .mx-stepper button:hover{background:#f9fafb;color:#111827}
+        .mx-star{background:none;border:0;cursor:pointer;font-size:19px;line-height:1;padding:2px 6px;color:#d1d5db}
+        .mx-star.on{color:#d97706}
+        .mx-qbtns{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+        .mx-qbtn{border:1px solid #d1d5db;background:#fff;border-radius:5px;padding:4px 9px;font-size:12px;font-weight:500;cursor:pointer;text-decoration:none;color:#374151;line-height:1.4}
+        .mx-qbtn:hover{border-color:#9ca3af;background:#f9fafb;color:#111827}
+        .mx-qbtn.active{background:#111827;color:#fff;border-color:#111827}
+        .mx-qbtn.del{color:#b91c1c;border-color:#fecaca}
+        .mx-qbtn.del:hover{background:#fef2f2;border-color:#fca5a5}
         @media(max-width:860px){
             .mx-adm-wrap{margin-right:10px}
             .mx-adm-stats{grid-template-columns:1fr 1fr}
@@ -963,7 +980,7 @@ function maxmobila_render_admin_stock_manager() {
             .mx-form-grid .span2{grid-column:span 1}
             .mx-tbl thead{display:none}
             .mx-tbl,.mx-tbl tbody,.mx-tbl tr,.mx-tbl td{display:block;width:100%;box-sizing:border-box}
-            .mx-tbl tr{padding:12px;border-bottom:2px solid #e5e5e5}
+            .mx-tbl tr{padding:12px;border-bottom:2px solid #e5e7eb}
             .mx-tbl td{padding:4px 0;border:0}
         }
     </style>
@@ -971,13 +988,13 @@ function maxmobila_render_admin_stock_manager() {
     <div class="mx-adm-wrap">
         <div class="mx-adm-top">
             <div>
-                <h1>📦 Gestiune Stoc & Produse MaxMobila</h1>
-                <p style="margin:4px 0 0;color:#646970">Adaugă piese noi direct de pe telefon sau PC, schimbă stocul cu un click și marchează piesele rezervate sau vândute.</p>
+                <h1>Gestiune Stoc & Produse</h1>
+                <p style="margin:4px 0 0;color:#6b7280">Adaugă piese noi, actualizează stocul și controlează vizibilitatea în magazin.</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <a href="<?php echo esc_url( home_url( '/' ) ); ?>" target="_blank" class="button">Vezi Magazinul Live ↗</a>
+                <a href="<?php echo esc_url( home_url( '/' ) ); ?>" target="_blank" class="button">Vezi magazinul ↗</a>
                 <button type="button" class="button mx-btn-red" onclick="const d=document.getElementById('mx-add-form-box');d.open=true;d.scrollIntoView({behavior:'smooth'});">
-                    + Adaugă Produs Nou
+                    + Produs nou
                 </button>
             </div>
         </div>
@@ -991,26 +1008,27 @@ function maxmobila_render_admin_stock_manager() {
                 <b><?php echo count( $all_items ); ?></b>
             </a>
             <a class="mx-stat-card <?php echo $filter_tab === 'instock' ? 'on' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-stock&tab=instock' ) ); ?>">
-                <small>🟢 În stoc pe site</small>
-                <b style="color:#1e7e34"><?php echo $cnt_in; ?></b>
+                <small><span class="mx-dot instock"></span>În stoc pe site</small>
+                <b><?php echo $cnt_in; ?></b>
             </a>
             <a class="mx-stat-card <?php echo $filter_tab === 'reserved' ? 'on' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-stock&tab=reserved' ) ); ?>">
-                <small>🟡 Rezervate</small>
-                <b style="color:#b25e09"><?php echo $cnt_res; ?></b>
+                <small><span class="mx-dot reserved"></span>Rezervate</small>
+                <b><?php echo $cnt_res; ?></b>
             </a>
             <a class="mx-stat-card <?php echo $filter_tab === 'sold' ? 'on' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-stock&tab=sold' ) ); ?>">
-                <small>⚪ Vândute (ascunse)</small>
-                <b style="color:#646970"><?php echo $cnt_sold; ?></b>
+                <small><span class="mx-dot sold"></span>Vândute (ascunse)</small>
+                <b><?php echo $cnt_sold; ?></b>
             </a>
         </div>
 
         <!-- Formular Adăugare / Editare Produs -->
         <details id="mx-add-form-box" class="mx-card" <?php echo $form_open ? 'open' : ''; ?>>
-            <summary style="cursor:pointer;font-size:17px;font-weight:700;outline:0">
-                <?php echo $edit_data ? '✏️ Editează produsul: ' . esc_html( $edit_data['name'] ) : '➕ Adaugă o piesă nouă în stoc (doar Nume, Categorie, Preț și Poză sunt obligatorii)'; ?>
+            <summary>
+                <?php echo $edit_data ? 'Editează produsul: ' . esc_html( $edit_data['name'] ) : 'Adaugă un produs nou'; ?>
             </summary>
 
-            <form method="post" enctype="multipart/form-data" style="margin-top:18px">
+            <form method="post" enctype="multipart/form-data" style="margin-top:16px">
+                <p style="margin:0 0 14px;color:#6b7280;font-size:13px">Câmpurile marcate cu <span style="color:#d90429">*</span> sunt obligatorii; restul detaliilor sunt opționale.</p>
                 <?php wp_nonce_field( 'mx_stock_action', 'mx_stock_nonce' ); ?>
                 <input type="hidden" name="mx_action" value="save_product">
                 <input type="hidden" name="prod_id" value="<?php echo esc_attr( $edit_data['id'] ?? 0 ); ?>">
@@ -1050,9 +1068,9 @@ function maxmobila_render_admin_stock_manager() {
                         <label for="prod_avail">Disponibilitate & Stoc</label>
                         <div style="display:flex;gap:8px">
                             <select id="prod_avail" name="prod_avail" style="flex:1">
-                                <option value="instock" <?php selected( $edit_data['avail'] ?? 'instock', 'instock' ); ?>>🟢 În stoc</option>
-                                <option value="reserved" <?php selected( $edit_data['avail'] ?? '', 'reserved' ); ?>>🟡 Rezervat</option>
-                                <option value="sold" <?php selected( $edit_data['avail'] ?? '', 'sold' ); ?>>⚪ Vândut</option>
+                                <option value="instock" <?php selected( $edit_data['avail'] ?? 'instock', 'instock' ); ?>>În stoc</option>
+                                <option value="reserved" <?php selected( $edit_data['avail'] ?? '', 'reserved' ); ?>>Rezervat</option>
+                                <option value="sold" <?php selected( $edit_data['avail'] ?? '', 'sold' ); ?>>Vândut</option>
                             </select>
                             <input type="number" name="prod_stock" min="0" max="999" value="<?php echo esc_attr( $edit_data['stock'] ?? 1 ); ?>" style="width:74px" title="Cantitate bucăți">
                         </div>
@@ -1082,11 +1100,11 @@ function maxmobila_render_admin_stock_manager() {
                         <?php endif; ?>
 
                         <label class="mx-upload-zone" for="prod_images">
-                            <div style="font-size:24px;margin-bottom:4px">📷</div>
-                            <div style="font-weight:600;font-size:14px">Apasă pentru a face poză cu telefonul sau alege poze din galerie</div>
-                            <div style="font-size:12px;color:#646970;margin-top:2px">Poți selecta una sau mai multe imagini deodată (se optimizează automat).</div>
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="margin:0 auto 6px;display:block"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                            <div style="font-weight:600;font-size:14px;color:#111827">Încarcă fotografii de pe telefon sau PC</div>
+                            <div style="font-size:12px;color:#6b7280;margin-top:2px">Poți selecta una sau mai multe imagini deodată (optimizare automată).</div>
                             <input type="file" id="prod_images" name="prod_images[]" accept="image/*" multiple style="margin-top:10px" onchange="document.getElementById('mx-sel-files').textContent = this.files.length ? (this.files.length + ' fișiere selectate') : ''">
-                            <div id="mx-sel-files" style="margin-top:6px;font-weight:700;color:#1e7e34"></div>
+                            <div id="mx-sel-files" style="margin-top:6px;font-weight:600;color:#027a48"></div>
                         </label>
                     </div>
 
@@ -1136,10 +1154,10 @@ function maxmobila_render_admin_stock_manager() {
                         <textarea id="prod_desc" name="prod_desc" rows="2" placeholder="Ex: Canapea extensibilă cu ladă de depozitare, foarte confortabilă, adusă din Germania."><?php echo esc_textarea( $edit_data['desc'] ?? '' ); ?></textarea>
                     </div>
 
-                    <div class="mx-field full" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding-top:6px;border-top:1px solid #f0f0f1">
+                    <div class="mx-field full" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding-top:10px;border-top:1px solid #f3f4f6">
                         <label style="display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer">
                             <input type="checkbox" name="prod_featured" value="1" <?php checked( ! empty( $edit_data['featured'] ) ); ?>>
-                            <span><strong>★ Promovat pe prima pagină</strong> (apare în Hero / Recomandate pe Home)</span>
+                            <span><strong>Promovat pe prima pagină</strong> (apare în Hero / Recomandate pe Home)</span>
                         </label>
 
                         <div style="display:flex;gap:10px;align-items:center">
@@ -1148,7 +1166,7 @@ function maxmobila_render_admin_stock_manager() {
                                 <a href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-stock' ) ); ?>" class="button">Anulează editarea</a>
                             <?php endif; ?>
                             <button type="submit" class="button mx-btn-red">
-                                <?php echo $edit_data ? '💾 Salvează modificările' : '✓ Publică produsul pe site'; ?>
+                                <?php echo $edit_data ? 'Salvează modificările' : 'Publică produsul'; ?>
                             </button>
                         </div>
                     </div>
@@ -1169,7 +1187,7 @@ function maxmobila_render_admin_stock_manager() {
             </form>
 
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <a href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-stock&tab=featured' ) ); ?>" class="button <?php echo $filter_tab === 'featured' ? 'button-primary' : ''; ?>">★ Promovate</a>
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-stock&tab=featured' ) ); ?>" class="button <?php echo $filter_tab === 'featured' ? 'button-primary' : ''; ?>">Promovate</a>
                 <?php if ( empty( $all_items ) && get_option( 'maxmobila_wc_managed' ) !== '1' ) : ?>
                     <form method="post" style="margin:0">
                         <?php wp_nonce_field( 'mx_stock_action', 'mx_stock_nonce' ); ?>
@@ -1181,7 +1199,7 @@ function maxmobila_render_admin_stock_manager() {
                     <form method="post" style="margin:0" onsubmit="return confirm('Sigur vrei să ștergi definitiv cele <?php echo intval( $demo_count ); ?> produse demo inițiale (m00–m48)? Produsele adăugate de tine NU vor fi atinse.');">
                         <?php wp_nonce_field( 'mx_stock_action', 'mx_stock_nonce' ); ?>
                         <input type="hidden" name="mx_action" value="clear_demo_products">
-                        <button type="submit" class="button" style="color:#b32d2e;border-color:#f1b0b7">🗑️ Șterge produsele demo (<?php echo intval( $demo_count ); ?>)</button>
+                        <button type="submit" class="button" style="color:#b91c1c;border-color:#fecaca">Șterge produsele demo (<?php echo intval( $demo_count ); ?>)</button>
                     </form>
                 <?php endif; ?>
             </div>
@@ -1189,8 +1207,8 @@ function maxmobila_render_admin_stock_manager() {
 
         <!-- Tabel Produse & Acțiuni 1-Click -->
         <?php if ( empty( $visible_items ) ) : ?>
-            <div class="mx-card" style="text-align:center;padding:40px 20px;color:#646970">
-                <p style="font-size:16px;margin:0 0 10px"><strong>Niciun produs găsit în această secțiune.</strong></p>
+            <div class="mx-card" style="text-align:center;padding:40px 20px;color:#6b7280">
+                <p style="font-size:15px;margin:0 0 8px;color:#111827"><strong>Niciun produs găsit în această secțiune.</strong></p>
                 <p style="margin:0">Folosește formularul de mai sus pentru a adăuga rapid o piesă nouă în magazin.</p>
             </div>
         <?php else : ?>
@@ -1202,7 +1220,7 @@ function maxmobila_render_admin_stock_manager() {
                         <th>Produs & Categorie</th>
                         <th>Preț</th>
                         <th>Status & Stoc</th>
-                        <th>Acțiuni rapide (1 click)</th>
+                        <th>Acțiuni</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -1220,46 +1238,46 @@ function maxmobila_render_admin_stock_manager() {
                                 <?php if ( $it['img_url'] ) : ?>
                                     <img src="<?php echo esc_url( $it['img_url'] ); ?>" class="mx-thumb" alt="">
                                 <?php else : ?>
-                                    <span class="mx-thumb" style="display:grid;place-items:center;color:#999;font-size:11px">Fără</span>
+                                    <span class="mx-thumb" style="display:grid;place-items:center;color:#9ca3af;font-size:11px">Fără</span>
                                 <?php endif; ?>
                             </td>
                             <td>
                                 <strong><?php echo esc_html( $it['name'] ); ?></strong>
-                                <div style="font-size:12px;color:#646970;margin-top:2px">
+                                <div style="font-size:12px;color:#6b7280;margin-top:2px">
                                     <?php echo esc_html( $it['cat_name'] ); ?>
                                     <?php if ( $it['sku'] ) : ?> · <code><?php echo esc_html( $it['sku'] ); ?></code><?php endif; ?>
-                                    <?php if ( $it['gal_count'] > 1 ) : ?> · 📷 <?php echo intval( $it['gal_count'] ); ?> poze<?php endif; ?>
+                                    <?php if ( $it['gal_count'] > 1 ) : ?> · <?php echo intval( $it['gal_count'] ); ?> fotografii<?php endif; ?>
                                 </div>
                             </td>
                             <td>
-                                <strong style="color:#E2001A;font-size:15px"><?php echo number_format( $it['price'], 0, ',', '.' ); ?> lei</strong>
+                                <strong style="color:#111827;font-size:14.5px;font-variant-numeric:tabular-nums"><?php echo number_format( $it['price'], 0, ',', '.' ); ?> lei</strong>
                                 <?php if ( $it['new_ron'] > $it['price'] ) : ?>
-                                    <div style="font-size:11.5px;color:#646970"><s><?php echo number_format( $it['new_ron'], 0, ',', '.' ); ?> lei</s></div>
+                                    <div style="font-size:11.5px;color:#6b7280"><s><?php echo number_format( $it['new_ron'], 0, ',', '.' ); ?> lei</s></div>
                                 <?php endif; ?>
                             </td>
                             <td>
                                 <?php if ( $it['avail'] === 'reserved' ) : ?>
-                                    <span class="mx-pill reserved">🟡 Rezervat</span>
+                                    <span class="mx-pill reserved"><span class="mx-dot reserved"></span>Rezervat</span>
                                 <?php elseif ( $it['avail'] === 'instock' ) : ?>
-                                    <span class="mx-pill instock">🟢 În stoc (<?php echo intval( $it['stock'] ); ?>)</span>
+                                    <span class="mx-pill instock"><span class="mx-dot instock"></span>În stoc (<?php echo intval( $it['stock'] ); ?>)</span>
                                 <?php else : ?>
-                                    <span class="mx-pill sold">⚪ Vândut (0)</span>
+                                    <span class="mx-pill sold"><span class="mx-dot sold"></span>Vândut (0)</span>
                                 <?php endif; ?>
 
-                                <div style="display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle">
-                                    <form method="post" style="display:inline">
+                                <div class="mx-stepper">
+                                    <form method="post">
                                         <?php wp_nonce_field( 'mx_stock_action', 'mx_stock_nonce' ); ?>
                                         <input type="hidden" name="mx_action" value="quick_stock">
                                         <input type="hidden" name="prod_id" value="<?php echo intval( $it['id'] ); ?>">
                                         <input type="hidden" name="delta" value="-1">
-                                        <button type="submit" class="mx-qbtn" title="Scade 1 bucată">−</button>
+                                        <button type="submit" title="Scade 1 bucată">−</button>
                                     </form>
-                                    <form method="post" style="display:inline">
+                                    <form method="post">
                                         <?php wp_nonce_field( 'mx_stock_action', 'mx_stock_nonce' ); ?>
                                         <input type="hidden" name="mx_action" value="quick_stock">
                                         <input type="hidden" name="prod_id" value="<?php echo intval( $it['id'] ); ?>">
                                         <input type="hidden" name="delta" value="1">
-                                        <button type="submit" class="mx-qbtn" title="Adaugă 1 bucată">+</button>
+                                        <button type="submit" title="Adaugă 1 bucată">+</button>
                                     </form>
                                 </div>
                             </td>
@@ -1271,7 +1289,7 @@ function maxmobila_render_admin_stock_manager() {
                                             <input type="hidden" name="mx_action" value="quick_status">
                                             <input type="hidden" name="prod_id" value="<?php echo intval( $it['id'] ); ?>">
                                             <input type="hidden" name="target_status" value="instock">
-                                            <button type="submit" class="mx-qbtn">Pune În stoc</button>
+                                            <button type="submit" class="mx-qbtn">În stoc</button>
                                         </form>
                                     <?php endif; ?>
 
@@ -1314,8 +1332,9 @@ function maxmobila_render_admin_stock_manager() {
 
         <!-- Gestiune Categorii Magazin -->
         <details class="mx-card" style="margin-top:20px">
-            <summary style="cursor:pointer;font-weight:700;font-size:15px">🏷️ Categorii Magazin (pe site apar automat doar categoriile care au piese active)</summary>
+            <summary>Categorii magazin</summary>
             <div style="margin-top:14px">
+                <p style="margin:0 0 12px;color:#6b7280;font-size:13px">Pe site apar automat doar categoriile care conțin produse active.</p>
                 <form method="post" style="display:flex;gap:8px;max-width:440px;margin-bottom:14px">
                     <?php wp_nonce_field( 'mx_stock_action', 'mx_stock_nonce' ); ?>
                     <input type="hidden" name="mx_action" value="add_category">
@@ -1325,15 +1344,15 @@ function maxmobila_render_admin_stock_manager() {
 
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                     <?php foreach ( $cat_options as $co ) : ?>
-                        <div style="display:inline-flex;align-items:center;gap:6px;background:#f6f7f7;border:1px solid #dcdcde;border-radius:99px;padding:5px 12px;font-size:13px">
+                        <div style="display:inline-flex;align-items:center;gap:6px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:99px;padding:5px 12px;font-size:13px">
                             <strong><?php echo esc_html( $co['name'] ); ?></strong>
-                            <span style="color:#646970">(<?php echo intval( $co['count'] ); ?>)</span>
+                            <span style="color:#6b7280">(<?php echo intval( $co['count'] ); ?>)</span>
                             <?php if ( $co['count'] === 0 ) : ?>
                                 <form method="post" style="display:inline;margin:0" onsubmit="return confirm('Ștergi categoria goală „<?php echo esc_js( $co['name'] ); ?>”?');">
                                     <?php wp_nonce_field( 'mx_stock_action', 'mx_stock_nonce' ); ?>
                                     <input type="hidden" name="mx_action" value="delete_category">
                                     <input type="hidden" name="term_id" value="<?php echo intval( $co['term_id'] ); ?>">
-                                    <button type="submit" style="border:0;background:none;color:#b32d2e;cursor:pointer;font-weight:700;padding:0 2px" title="Șterge categorie">✕</button>
+                                    <button type="submit" style="border:0;background:none;color:#b91c1c;cursor:pointer;font-weight:700;padding:0 2px" title="Șterge categorie">✕</button>
                                 </form>
                             <?php endif; ?>
                         </div>

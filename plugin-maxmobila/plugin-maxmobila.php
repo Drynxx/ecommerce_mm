@@ -1808,7 +1808,7 @@ function maxmobila_register_admin_menu() {
     add_submenu_page(
         'maxmobila-stock',
         'Gestiune Stoc & Produse',
-        '📦 Stoc & Produse',
+        'Stoc & Produse',
         $cap,
         'maxmobila-stock',
         'maxmobila_render_admin_stock_manager'
@@ -2014,15 +2014,15 @@ function maxmobila_render_admin_reservations() {
                             <td><strong><?php echo esc_html( $r['id'] ?? '' ); ?></strong></td>
                             <td><?php echo esc_html( $r['created_at'] ?? '' ); ?></td>
                             <td><strong><?php echo esc_html( $r['nume'] ?? '' ); ?></strong></td>
-                            <td><a href="tel:<?php echo esc_attr( $r['tel'] ?? '' ); ?>" class="button button-small">📞 <?php echo esc_html( $r['tel'] ?? '' ); ?></a></td>
+                            <td><a href="tel:<?php echo esc_attr( $r['tel'] ?? '' ); ?>" class="button button-small"><?php echo esc_html( $r['tel'] ?? '' ); ?></a></td>
                             <td><strong><?php echo esc_html( $r['prodName'] ?? '' ); ?></strong></td>
                             <td><strong style="color:#d7262e;"><?php echo esc_html( number_format( (float)($r['priceRON'] ?? 0), 0, ',', '.' ) ); ?> lei</strong></td>
                             <td><span style="background:#e3f1e8;color:#2f7d4f;padding:3px 8px;border-radius:4px;font-weight:bold;"><?php echo esc_html( $r['cand'] ?? 'Curând' ); ?></span></td>
                             <td><?php echo esc_html( $r['obs'] ?? '—' ); ?></td>
                             <td>
-                                <a href="https://wa.me/<?php echo esc_attr( $tel_clean ); ?>?text=<?php echo $wa_msg; ?>" target="_blank" class="button button-small" style="background:#25D366;color:#fff;border-color:#20ba5c;">💬 WhatsApp</a>
+                                <a href="https://wa.me/<?php echo esc_attr( $tel_clean ); ?>?text=<?php echo $wa_msg; ?>" target="_blank" class="button button-small" style="background:#15803d;color:#fff;border-color:#15803d;">WhatsApp</a>
                                 <?php if ( ! empty( $r['prodName'] ) ) : ?>
-                                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-stock&s=' . urlencode( $r['prodName'] ) ) ); ?>" class="button button-small">📦 Stoc</a>
+                                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=maxmobila-stock&s=' . urlencode( $r['prodName'] ) ) ); ?>" class="button button-small">Vezi în stoc</a>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -2395,7 +2395,7 @@ function maxmobila_render_admin_settings() {
                 } else {
                     $u_obj = new WP_User( $new_uid );
                     $u_obj->set_role( 'maxmobila_operator' );
-                    echo '<div class="notice notice-success is-dismissible"><p>✓ Contul simplificat <strong>' . esc_html( $op_user ) . '</strong> a fost creat! La autentificare, clientul va vedea direct panoul de Gestiune Stoc & Produse.</p></div>';
+                    echo '<div class="notice notice-success is-dismissible"><p>Contul simplificat <strong>' . esc_html( $op_user ) . '</strong> a fost creat. La autentificare, clientul va vedea direct panoul de Gestiune Stoc & Produse.</p></div>';
                 }
             }
         }
@@ -2508,7 +2508,7 @@ function maxmobila_render_admin_settings() {
             $operators = get_users( array( 'role' => 'maxmobila_operator' ) );
         ?>
             <div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ccd0d4;margin:28px 0;">
-                <h2 style="margin-top:0">👤 Cont Simplificat pentru Client („Operator Magazin”)</h2>
+                <h2 style="margin-top:0">Cont simplificat pentru client („Operator Magazin”)</h2>
                 <p>Creează un cont dedicat pentru client. Când se autentifică la <a href="<?php echo esc_url( wp_login_url() ); ?>" target="_blank"><code><?php echo esc_html( wp_login_url() ); ?></code></a>, el intră direct în <strong>Gestiune Stoc & Produse</strong> și vede doar meniurile MaxMobila (fără teme, pluginuri sau setări tehnice WordPress).</p>
 
                 <?php if ( ! empty( $operators ) ) : ?>

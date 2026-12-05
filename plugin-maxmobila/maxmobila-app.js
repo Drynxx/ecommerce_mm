@@ -1504,19 +1504,19 @@ function getWhatsAppLink(p) {
   const stTxt = st.short ? `${st.name} (${st.short})` : st.name;
   const code = fmtCode(p.id);
   const text = p.reserved
-    ? `Bună ziua! Am văzut pe site piesa marcată ca REZERVATĂ:
-🛋️ *${p.name || 'Produs'}*
-🏷️ Cod: ${code}
-💰 Preț: ${lei(p.priceRON || 0)}
-🔗 Link: ${url}
+    ? `Bună ziua! Am văzut pe site piesa marcată ca rezervată:
+Produs: *${p.name || 'Produs'}*
+Cod: ${code}
+Preț: ${lei(p.priceRON || 0)}
+Link: ${url}
 
 Mai este vreo șansă să revină în stoc sau aveți o piesă similară în depozitul din ${S.city || 'Satu Mare'}?`
     : `Bună ziua! Vreau să rezerv piesa de pe site:
-🛋️ *${p.name || 'Produs'}*
-🏷️ Cod: ${code}
-💰 Preț: ${lei(p.priceRON || 0)}${p.disc > 0 ? ` (Reducere −${p.disc}%)` : ''}
-📍 Stare: ${stTxt}
-🔗 Link: ${url}
+Produs: *${p.name || 'Produs'}*
+Cod: ${code}
+Preț: ${lei(p.priceRON || 0)}${p.disc > 0 ? ` (reducere −${p.disc}%)` : ''}
+Stare: ${stTxt}
+Link: ${url}
 
 Când pot veni să o văd în depozitul din ${S.city || 'Satu Mare'}?`;
   return `https://wa.me/${waNum}?text=${encodeURIComponent(text)}`;
@@ -1525,10 +1525,10 @@ Când pot veni să o văd în depozitul din ${S.city || 'Satu Mare'}?`;
 function getShareWhatsAppLink(p) {
   const url = getCleanProdUrl(p.id);
   const wasTxt = p.newRON > p.priceRON ? ` (Redus de la ${lei(p.newRON)})` : '';
-  const text = `Uită-te la piesa asta de mobilă din Germania:
-🛋️ *${p.name}*
-💰 Preț outlet: ${lei(p.priceRON)}${wasTxt}
-📍 Showroom ${S.city}
+  const text = `Uită-te la această piesă de mobilă din Germania:
+*${p.name}*
+Preț outlet: ${lei(p.priceRON)}${wasTxt}
+Showroom ${S.city}
 ${url}`;
   return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
 }
@@ -1542,7 +1542,7 @@ function copyProdLink(prodId) {
   const url = getCleanProdUrl(prodId);
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(url).then(() => {
-      toast('✓ Link-ul a fost copiat! Îl poți trimite pe WhatsApp sau Facebook.');
+      toast('Link-ul a fost copiat. Îl poți trimite pe WhatsApp sau Facebook.');
     }).catch(() => {
       prompt('Copiază link-ul:', url);
     });
@@ -1571,7 +1571,7 @@ function openReserveModal(prodId) {
       <button type="button" class="mx-modal-close" onclick="closeReserveModal()" aria-label="Închide">✕</button>
       <div id="mx-reserve-box">
         <div class="mx-modal-head">
-          <div class="mx-modal-badge">📍 Depozit & Showroom ${esc(S.city)}</div>
+          <div class="mx-modal-badge">Depozit & Showroom ${esc(S.city)}</div>
           <h2>Rezervă piesa gratuit (48 ore)</h2>
           <p>Nu plătești nimic acum. Piesa este păstrată pentru tine la depozit, vii să o testezi pe viu și plătești doar când o ridici.</p>
         </div>
@@ -1613,11 +1613,11 @@ function openReserveModal(prodId) {
           </div>
 
           <button type="submit" class="btn-reserve-submit">
-            ✓ Confirmă Rezervarea Gratuită
+            Confirmă rezervarea gratuită
           </button>
 
           <div class="mx-form-trust">
-            🛡️ Fără plată online · Plată numerar sau card la fața locului · Depozit în ${S.city}
+            Fără plată online · Plată numerar sau card la fața locului · Depozit în ${esc(S.city)}
           </div>
         </form>
       </div>
